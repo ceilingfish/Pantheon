@@ -28,8 +28,7 @@ export const monsters = pgTable("monsters", {
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
+    .defaultNow(),
 });
 
 export const participant = pgEnum("participant", ["user", "system"]);
