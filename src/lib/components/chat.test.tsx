@@ -1,0 +1,194 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Chat } from "./chat";
+import type { SpeechRecognitionLike } from "@/lib/hooks/use-speech-recognition";
+
+let recognition: FakeRecognition;
+
+class FakeRecognition implements SpeechRecognitionLike {
+  continuous = false;
+  interimResults = false;
+  lang = "";
+  onstart: SpeechRecognitionLike["onstart"] = null;
+  onresult: SpeechRecognitionLike["onresult"] = null;
+  onerror: SpeechRecognitionLike["onerror"] = null;
+  onend: SpeechRecognitionLike["onend"] = null;
+  start = vi.fn(() => this.onstart?.());
+  stop = vi.fn();
+  abort = vi.fn();
+
+  constructor() {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    recognition = this;
+  }
+
+  say(...results: { text: string; final: boolean }[]) {
+    act(() =>
+      this.onresult?.({
+        resultIndex: 0,
+        results: results.map(({ text, final }) =>
+          Object.assign([{ transcript: text, confidence: 1 }], {
+            isFinal: final,
+          }),
+        ) as unknown as SpeechRecognitionResultList,
+      }),
+    );
+  }
+  fail(error: string) {
+    act(() => this.onerror?.({ error }));
+  }
+  end() {
+    act(() => this.onend?.());
+  }
+}
+
+const click = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+const input = () => screen.getByRole("textbox", { name: "Message" });
+const type = (value: string) => fireEvent.change(input(), { target: { value } });
+const log = () => screen.getByRole("log");
+const sendMessage = vi.fn<(text: string) => Promise<string>>();
+const settle = () => act(async () => {});
+
+describe("Chat", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sendMessage.mockReset().mockResolvedValue("Message received.");
+    vi.stubGlobal("webkitSpeechRecognition", FakeRecognition);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("replaces interim text with the final result", () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    click("Speak");
+    recognition.say({ text: "hello word", final: false });
+    expect(input()).toHaveValue("hello word");
+    recognition.say(
+      { text: "hello world", final: true },
+      { text: " how are", final: false },
+    );
+    expect(input()).toHaveValue("hello world how are");
+  });
+
+  it("restarts after silence and keeps the transcript", () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    click("Speak");
+    recognition.say({ text: "one", final: true });
+    recognition.fail("no-speech");
+    recognition.end();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(recognition.start).toHaveBeenCalledTimes(2);
+    recognition.say({ text: "two", final: true });
+    expect(input()).toHaveValue("one two");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps unfinalised words and does not restart once stopped", () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    click("Speak");
+    recognition.say({ text: "last words", final: false });
+    click("Stop");
+    recognition.end();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(recognition.start).toHaveBeenCalledTimes(1);
+    expect(input()).toHaveValue("last words");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("can be stopped while waiting to restart", () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    click("Speak");
+    recognition.end();
+    click("Stop");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(recognition.start).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("explains a blocked microphone and stops", () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    click("Speak");
+    recognition.fail("not-allowed");
+    recognition.end();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("alert")).toHaveTextContent("blocked");
+    expect(recognition.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases the microphone on unmount", () => {
+    const { unmount } = render(<Chat sendMessageAction={sendMessage} />);
+    click("Speak");
+    unmount();
+    expect(recognition.abort).toHaveBeenCalled();
+  });
+
+  it("reports an unsupported browser", () => {
+    vi.stubGlobal("webkitSpeechRecognition", undefined);
+    render(<Chat sendMessageAction={sendMessage} />);
+    click("Speak");
+    expect(screen.getByRole("alert")).toHaveTextContent("doesn't support");
+  });
+
+  it("adds a typed message and its acknowledgement to the conversation", async () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    type("  hello  ");
+    click("Send");
+    expect(log()).toHaveTextContent("You: hello");
+    expect(log()).toHaveTextContent("Sending…");
+    expect(input()).toHaveValue("");
+    await settle();
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("hello");
+    expect(log()).toHaveTextContent("Reply: Message received.");
+    expect(log()).not.toHaveTextContent("Sending…");
+
+    type("again");
+    click("Send");
+    await settle();
+    expect(log()).toHaveTextContent(/hello.*received.*again.*received/);
+  });
+
+  it("sends on Enter but not Shift+Enter, and never sends blank text", async () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    type("   ");
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    type("hello");
+    fireEvent.keyDown(input(), { key: "Enter", shiftKey: true });
+    expect(sendMessage).not.toHaveBeenCalled();
+    fireEvent.keyDown(input(), { key: "Enter" });
+    await settle();
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("hello");
+  });
+
+  it("adds speech to typed text and stops listening when sent", async () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    type("typed");
+    click("Speak");
+    recognition.say({ text: "then spoken", final: false });
+    click("Send");
+    expect(recognition.abort).toHaveBeenCalled();
+    recognition.say({ text: "then spoken", final: true });
+    recognition.end();
+    await settle();
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("typed then spoken");
+    expect(input()).toHaveValue("");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("keeps a message that failed and can send it again", async () => {
+    sendMessage.mockRejectedValueOnce(new Error("offline"));
+    render(<Chat sendMessageAction={sendMessage} />);
+    type("hello");
+    click("Send");
+    await settle();
+    expect(log()).toHaveTextContent("Couldn't send.");
+    click("Try again");
+    await settle();
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(log()).toHaveTextContent("Message received.");
+    expect(log()).not.toHaveTextContent("Couldn't send.");
+  });
+});

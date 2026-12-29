@@ -41,9 +41,15 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 function append(transcript: string, text: string) {
-  return [transcript, text.trim()].filter(Boolean).join(" ");
+  const addition = text.trim();
+  if (!transcript || !addition) return transcript + addition;
+  // Typed text may already end in a space or a new line.
+  return /\s$/.test(transcript)
+    ? transcript + addition
+    : `${transcript} ${addition}`;
 }
 
+/** Editable text that speech is added to the end of. */
 export function useSpeechRecognition() {
   const [status, setStatus] = useState<SpeechStatus>("idle");
   const [transcript, setTranscript] = useState("");
@@ -148,23 +154,39 @@ export function useSpeechRecognition() {
     recognition.stop();
   }, []);
 
-  const clear = useCallback(() => setTranscript(""), []);
+  const discardSession = useCallback(() => {
+    clearTimeout(restartTimerRef.current);
+    restartTimerRef.current = undefined;
+    keepListeningRef.current = false;
+    interimRef.current = "";
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    if (!recognition) return;
+    recognition.onstart = null;
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    recognition.abort();
+  }, []);
 
-  useEffect(
-    () => () => {
-      clearTimeout(restartTimerRef.current);
-      keepListeningRef.current = false;
-      const recognition = recognitionRef.current;
-      recognitionRef.current = null;
-      if (!recognition) return;
-      recognition.onstart = null;
-      recognition.onresult = null;
-      recognition.onerror = null;
-      recognition.onend = null;
-      recognition.abort();
-    },
-    [],
-  );
+  /** Empties the text and stops listening, dropping any late results. */
+  const reset = useCallback(() => {
+    discardSession();
+    setTranscript("");
+    setInterim("");
+    setError(null);
+    setStatus("idle");
+  }, [discardSession]);
 
-  return { status, transcript, interim, error, start, stop, clear };
+  useEffect(() => discardSession, [discardSession]);
+
+  return {
+    status,
+    text: append(transcript, interim),
+    error,
+    start,
+    stop,
+    setText: setTranscript,
+    reset,
+  };
 }
