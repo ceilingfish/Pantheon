@@ -20,6 +20,21 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Database
+
+Postgres runs in Docker, and [Drizzle](https://orm.drizzle.team) manages its schema. For first-time setup, copy `.env.example` to `.env.local`, then start the database with `pnpm db:up`.
+
+To change the schema:
+
+1. Edit `src/lib/db/schema.ts`.
+2. Run `pnpm db:generate --name <what_changed>` to write a SQL migration to `drizzle/`.
+3. Review the SQL, then apply it with `pnpm db:migrate`.
+4. Commit the schema and everything generated in `drizzle/` together.
+
+Don't edit a migration once it has been applied elsewhere; generate a new one instead. After pulling changes, run `pnpm db:migrate` to catch up.
+
+`pnpm db:check` looks for conflicting migrations, and `pnpm db:studio` opens a database browser. Commands connect using `DATABASE_URL`, and a value set in the shell overrides `.env.local`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
