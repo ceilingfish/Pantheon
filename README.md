@@ -20,6 +20,12 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Monsters
+
+The home page lists the monsters. `/create` starts a new one, and `/create?monster=<id>` edits one. Each message goes to a text model, which updates the name, biography and stats and decides whether a new picture is needed. Pictures are painted in the background and stored in the database.
+
+Both models run through [OpenRouter](https://openrouter.ai), so set `OPENROUTER_API_KEY` in `.env.local`. `OPENROUTER_TEXT_MODEL` and `OPENROUTER_IMAGE_MODEL` override the default models.
+
 ## Database
 
 Postgres runs in Docker, and [Drizzle](https://orm.drizzle.team) manages its schema. For first-time setup, copy `.env.example` to `.env.local`, then start the database with `pnpm db:up`.
