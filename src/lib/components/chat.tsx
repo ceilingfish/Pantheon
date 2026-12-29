@@ -10,19 +10,31 @@ const STATUS_TEXT: Record<SpeechStatus, string> = {
   stopping: "Finishing…",
 };
 
-interface Message {
-  id: number;
+export interface Message {
+  id: string;
   role: "user" | "assistant";
   text: string;
   status: "sending" | "sent" | "failed";
+  /** Set once the server has stored the message, so a retry can refer to it. */
+  promptId?: string;
+  error?: string;
 }
+
+export type SendResult =
+  | { ok: true; reply: string }
+  | { ok: false; error: string; promptId?: string };
 
 export function Chat({
   sendMessageAction,
+  initialMessages = [],
+  placeholder = "Type or speak a message to get started.",
 }: {
-  sendMessageAction: (text: string) => Promise<string>;
+  sendMessageAction: (text: string, promptId?: string) => Promise<SendResult>;
+  /** Only read on the first render; later messages are added by sending. */
+  initialMessages?: Message[];
+  placeholder?: string;
 }) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState(initialMessages);
   const { status, text, error, start, stop, setText, reset } =
     useSpeechRecognition();
   const nextIdRef = useRef(0);
@@ -44,39 +56,48 @@ export function Chat({
     }
   }, [active, text]);
 
-  async function deliver(id: number, body: string) {
-    const setStatus = (status: Message["status"]) =>
+  async function deliver({ id, text, promptId }: Message) {
+    const update = (changes: Partial<Message>) =>
       setMessages((current) =>
         current.map((message) =>
-          message.id === id ? { ...message, status } : message,
+          message.id === id ? { ...message, ...changes } : message,
         ),
       );
 
-    setStatus("sending");
+    update({ status: "sending", error: undefined });
     try {
-      const reply = await sendMessageAction(body);
-      setStatus("sent");
-      const replyId = nextIdRef.current++;
+      const result = await sendMessageAction(text, promptId);
+      if (!result.ok) {
+        update({
+          status: "failed",
+          error: result.error,
+          promptId: result.promptId ?? promptId,
+        });
+        return;
+      }
+      update({ status: "sent" });
+      const replyId = `new-${nextIdRef.current++}`;
       setMessages((current) => [
         ...current,
-        { id: replyId, role: "assistant", text: reply, status: "sent" },
+        { id: replyId, role: "assistant", text: result.reply, status: "sent" },
       ]);
     } catch {
-      setStatus("failed");
+      update({ status: "failed" });
     }
   }
 
   function send() {
     if (!canSend) return;
-    const id = nextIdRef.current++;
-    const body = text.trim();
-    setMessages((current) => [
-      ...current,
-      { id, role: "user", text: body, status: "sending" },
-    ]);
+    const message: Message = {
+      id: `new-${nextIdRef.current++}`,
+      role: "user",
+      text: text.trim(),
+      status: "sending",
+    };
+    setMessages((current) => [...current, message]);
     reset();
     inputRef.current?.focus();
-    void deliver(id, body);
+    void deliver(message);
   }
 
   function handleSubmit(event: FormEvent) {
@@ -102,9 +123,7 @@ export function Chat({
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-2"
       >
         {messages.length === 0 && (
-          <p className="m-auto text-foreground/60">
-            Type or speak a message to get started.
-          </p>
+          <p className="m-auto text-center text-foreground/60">{placeholder}</p>
         )}
         {messages.map((message) => (
           <div
@@ -126,14 +145,14 @@ export function Chat({
               {message.text}
             </p>
             {message.status === "sending" && (
-              <p className="text-sm text-foreground/60">Sending…</p>
+              <p className="text-sm text-foreground/60">Thinking…</p>
             )}
             {message.status === "failed" && (
               <p className="text-sm text-red-700 dark:text-red-400">
-                Couldn&apos;t send.{" "}
+                {message.error ?? "Couldn't send."}{" "}
                 <button
                   type="button"
-                  onClick={() => deliver(message.id, message.text)}
+                  onClick={() => deliver(message)}
                   disabled={sending}
                   className="font-medium underline disabled:opacity-40"
                 >

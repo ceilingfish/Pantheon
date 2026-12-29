@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Chat } from "./chat";
+import { Chat, type SendResult } from "./chat";
 import type { SpeechRecognitionLike } from "@/lib/hooks/use-speech-recognition";
 
 let recognition: FakeRecognition;
@@ -47,13 +47,13 @@ const click = (name: string) =>
 const input = () => screen.getByRole("textbox", { name: "Message" });
 const type = (value: string) => fireEvent.change(input(), { target: { value } });
 const log = () => screen.getByRole("log");
-const sendMessage = vi.fn<(text: string) => Promise<string>>();
+const sendMessage = vi.fn<(text: string, promptId?: string) => Promise<SendResult>>();
 const settle = () => act(async () => {});
 
 describe("Chat", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    sendMessage.mockReset().mockResolvedValue("Message received.");
+    sendMessage.mockReset().mockResolvedValue({ ok: true, reply: "Message received." });
     vi.stubGlobal("webkitSpeechRecognition", FakeRecognition);
   });
   afterEach(() => {
@@ -137,12 +137,12 @@ describe("Chat", () => {
     type("  hello  ");
     click("Send");
     expect(log()).toHaveTextContent("You: hello");
-    expect(log()).toHaveTextContent("Sending…");
+    expect(log()).toHaveTextContent("Thinking…");
     expect(input()).toHaveValue("");
     await settle();
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("hello");
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("hello", undefined);
     expect(log()).toHaveTextContent("Reply: Message received.");
-    expect(log()).not.toHaveTextContent("Sending…");
+    expect(log()).not.toHaveTextContent("Thinking…");
 
     type("again");
     click("Send");
@@ -160,7 +160,7 @@ describe("Chat", () => {
     expect(sendMessage).not.toHaveBeenCalled();
     fireEvent.keyDown(input(), { key: "Enter" });
     await settle();
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("hello");
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("hello", undefined);
   });
 
   it("adds speech to typed text and stops listening when sent", async () => {
@@ -173,7 +173,7 @@ describe("Chat", () => {
     recognition.say({ text: "then spoken", final: true });
     recognition.end();
     await settle();
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("typed then spoken");
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("typed then spoken", undefined);
     expect(input()).toHaveValue("");
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
@@ -190,5 +190,35 @@ describe("Chat", () => {
     expect(sendMessage).toHaveBeenCalledTimes(2);
     expect(log()).toHaveTextContent("Message received.");
     expect(log()).not.toHaveTextContent("Couldn't send.");
+  });
+
+  it("shows why a stored message failed and retries it by id", async () => {
+    sendMessage.mockResolvedValueOnce({
+      ok: false,
+      error: "The AI is busy.",
+      promptId: "prompt-1",
+    });
+    render(<Chat sendMessageAction={sendMessage} />);
+    type("hello");
+    click("Send");
+    await settle();
+    expect(log()).toHaveTextContent("The AI is busy.");
+    click("Try again");
+    await settle();
+    expect(sendMessage).toHaveBeenLastCalledWith("hello", "prompt-1");
+    expect(log()).toHaveTextContent("Message received.");
+  });
+
+  it("shows the earlier conversation", () => {
+    render(
+      <Chat
+        sendMessageAction={sendMessage}
+        initialMessages={[
+          { id: "a", role: "user", text: "Give it wings", status: "sent" },
+          { id: "b", role: "assistant", text: "It can fly now!", status: "sent" },
+        ]}
+      />,
+    );
+    expect(log()).toHaveTextContent("You: Give it wingsReply: It can fly now!");
   });
 });
