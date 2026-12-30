@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { AIError } from "@/lib/ai/openrouter";
@@ -9,6 +10,7 @@ import { db } from "@/lib/db";
 import { monsterPrompts, monsters, promptImages } from "@/lib/db/schema";
 import { MAX_PICTURES } from "@/lib/pictures";
 import { paintImage, respondToPrompt, restartImage } from "@/lib/monsters/respond";
+import { type MonsterStats, monsterStatsSchema } from "@/lib/monsters/stats";
 
 // Server actions are public endpoints, so the arguments can be anything.
 const messageSchema = z.object({
@@ -102,4 +104,13 @@ async function storePrompt({
 export async function repaint(monsterId: string) {
   const imageId = await restartImage(z.uuid().parse(monsterId));
   if (imageId) after(() => paintImage(imageId));
+}
+
+/** Replaces a monster's stats with ones edited by hand. */
+export async function saveStats(monsterId: string, stats: MonsterStats) {
+  await db
+    .update(monsters)
+    .set({ stats: monsterStatsSchema.parse(stats), updatedAt: new Date() })
+    .where(eq(monsters.id, z.uuid().parse(monsterId)));
+  refresh();
 }

@@ -1,18 +1,10 @@
 import {
   ABILITIES,
+  ABILITY_NAMES,
   abilityModifier,
   challengeDetails,
   type MonsterStats,
 } from "@/lib/monsters/stats";
-
-const ABILITY_NAMES = {
-  str: "Strength",
-  dex: "Dexterity",
-  con: "Constitution",
-  int: "Intelligence",
-  wis: "Wisdom",
-  cha: "Charisma",
-};
 
 export function StatBlock({ stats }: { stats: MonsterStats }) {
   const { xp, proficiencyBonus } = challengeDetails(stats.challengeRating);

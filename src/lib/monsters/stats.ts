@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+export const SIZES = [
+  "Tiny",
+  "Small",
+  "Medium",
+  "Large",
+  "Huge",
+  "Gargantuan",
+] as const;
+
 export const CHALLENGE_RATINGS = [
   "0", "1/8", "1/4", "1/2",
   ...Array.from({ length: 30 }, (_, i) => String(i + 1)),
@@ -12,6 +21,15 @@ const XP = [
 ];
 
 export const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
+
+export const ABILITY_NAMES = {
+  str: "Strength",
+  dex: "Dexterity",
+  con: "Constitution",
+  int: "Intelligence",
+  wis: "Wisdom",
+  cha: "Charisma",
+};
 
 // There are no upper limits, because a child may well ask for a million hit
 // points. Limits aren't sent to the AI, so descriptions spell them out.
@@ -34,7 +52,7 @@ const features = (description: string) =>
 
 /** A fifth edition Dungeons & Dragons stat block. */
 export const monsterStatsSchema = z.object({
-  size: z.enum(["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]),
+  size: z.enum(SIZES),
   type: z.string().describe("Creature type, e.g. dragon or monstrosity"),
   alignment: z.string(),
   challengeRating: z.enum(CHALLENGE_RATINGS),
@@ -45,7 +63,7 @@ export const monsterStatsSchema = z.object({
   armorType: z.string().describe("e.g. natural armor; empty if none"),
   hitPoints: z.int().min(1).describe("The average of hitDice"),
   hitDice: z.string().describe("e.g. 7d10 + 14"),
-  speed: z.string().describe("e.g. 30 ft., fly 60 ft."),
+  speed: z.string().describe("e.g. 25 ft., fly 30 ft."),
   abilities: z.object({
     str: ability,
     dex: ability,

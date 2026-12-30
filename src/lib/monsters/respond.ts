@@ -52,11 +52,13 @@ The child may attach pictures, such as a drawing, a toy or an animal, for the mo
 
 - summary: speak to the child, warmly and in simple words. Say what you changed. Don't say the picture is finished, because it is painted after you reply.
 - biography: two or three short paragraphs a child can enjoy hearing read aloud. Exciting or a bit spooky is fine; gore and cruelty are not.
-- stats: a complete, balanced fifth edition stat block that a Dungeon Master can run as written. Hit points, attack bonuses, damage and save DCs should suit the challenge rating. If the child asks for something overpowered, give it to them. Get the arithmetic right:
-  - ability modifier = (score - 10) / 2, rounded down
-  - attack bonus = proficiency bonus + Strength or Dexterity modifier; damage adds the same modifier
-  - save DC = 8 + proficiency bonus + ability modifier
-  - hitDice = number of dice, die for its size (Tiny d4, Small d6, Medium d8, Large d10, Huge d12, Gargantuan d20), plus Constitution modifier x number of dice; hitPoints is the average of that
+- stats: a complete, balanced fifth edition stat block that a Dungeon Master can run as written. Hit points, attack bonuses, damage and save DCs should suit the challenge rating. If the child asks for something overpowered, give it to them. Stats may have been edited by hand, so when you change some, copy the others exactly.
+  - Speeds are slow: 20 ft. is normal, and 30 ft. is the most for any way of moving, flying included. Go faster only if the child asks for a fast monster.
+  - Get the arithmetic right:
+    - ability modifier = (score - 10) / 2, rounded down
+    - attack bonus = proficiency bonus + Strength or Dexterity modifier; damage adds the same modifier
+    - save DC = 8 + proficiency bonus + ability modifier
+    - hitDice = number of dice, die for its size (Tiny d4, Small d6, Medium d8, Large d10, Huge d12, Gargantuan d20), plus Constitution modifier x number of dice; hitPoints is the average of that
 - visibleChange: fill this in for any change to its looks, such as colour, size, body parts or clothes. Leave it empty for a question, a rename, or a change only to stats or story.
 - picture description: describe the monster's whole appearance, pose and setting, not just the change, and nothing that isn't visible. Keep it suitable for a child.`;
 
@@ -111,6 +113,9 @@ export async function respondToPrompt(
     ],
   });
 
+  // Small models sometimes write line breaks as a literal backslash and n.
+  const biography = response.biography?.replace(/(\\n)+/g, "\n\n");
+
   return db.transaction(async (tx) => {
     const [reply] = await tx
       .insert(monsterPrompts)
@@ -135,7 +140,7 @@ export async function respondToPrompt(
       .update(monsters)
       .set({
         name: response.name ?? undefined,
-        biography: response.biography ?? undefined,
+        biography,
         stats: response.stats ?? undefined,
         updatedAt: new Date(),
       })

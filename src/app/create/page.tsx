@@ -4,10 +4,10 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { z } from "zod";
-import { StatBlock } from "@/lib/components/stat-block";
 import { getMonster } from "@/lib/monsters/queries";
 import { MonsterChat } from "./monster-chat";
 import { MonsterSlideshow } from "./monster-slideshow";
+import { MonsterStatsPanel } from "./monster-stats-panel";
 
 export const metadata: Metadata = {
   title: "Create a monster",
@@ -93,13 +93,15 @@ async function Workspace({
             </p>
           </section>
           <section className="flex flex-col gap-3">
-            <h2 className="text-xl font-semibold">Stats</h2>
             {monster?.stats ? (
-              <StatBlock stats={monster.stats} />
+              <MonsterStatsPanel monsterId={id} stats={monster.stats} />
             ) : (
-              <p className="text-foreground/60">
-                Its Dungeons &amp; Dragons stats will appear here.
-              </p>
+              <>
+                <h2 className="text-xl font-semibold">Stats</h2>
+                <p className="text-foreground/60">
+                  Its Dungeons &amp; Dragons stats will appear here.
+                </p>
+              </>
             )}
           </section>
         </div>
