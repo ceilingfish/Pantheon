@@ -15,6 +15,7 @@ import {
   respondToPrompt,
   restartImage,
 } from "@/lib/monsters/respond";
+import { type MonsterDetails, monsterDetailsSchema } from "@/lib/monsters/details";
 import { type MonsterStats, monsterStatsSchema } from "@/lib/monsters/stats";
 
 // Server actions are public endpoints, so the arguments can be anything.
@@ -114,6 +115,15 @@ export async function repaint(monsterId: string) {
 /** Permanently deletes one of a monster's pictures. */
 export async function deletePicture(monsterId: string, imageId: string) {
   await deleteImage(z.uuid().parse(monsterId), z.uuid().parse(imageId));
+  refresh();
+}
+
+/** Replaces a monster's name or biography with one edited by hand. */
+export async function saveDetails(monsterId: string, details: MonsterDetails) {
+  await db
+    .update(monsters)
+    .set({ ...monsterDetailsSchema.parse(details), updatedAt: new Date() })
+    .where(eq(monsters.id, z.uuid().parse(monsterId)));
   refresh();
 }
 

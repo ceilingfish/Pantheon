@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { getMonster } from "@/lib/monsters/queries";
 import { MonsterChat } from "./monster-chat";
+import { MonsterBiography, MonsterName } from "./monster-details";
 import { MonsterSlideshow } from "./monster-slideshow";
 import { MonsterStatsPanel } from "./monster-stats-panel";
 import "./dungeon.css";
@@ -73,9 +74,11 @@ async function Workspace({
   return (
     // The key keeps one monster's conversation from showing on another.
     <div key={id} className="flex min-h-0 flex-1 flex-col gap-4">
-      <h1 className="text-4xl font-bold tracking-wide">
-        {monster?.name ?? "New monster"}
-      </h1>
+      <MonsterName
+        monsterId={id}
+        name={monster?.name ?? null}
+        editable={monster !== undefined}
+      />
       <div className="grid min-h-0 flex-1 gap-8 lg:grid-cols-2">
         <section
           aria-label="Chat"
@@ -107,15 +110,11 @@ async function Workspace({
             images={monster?.images ?? []}
           />
           <section className="parchment flex flex-col gap-2 p-7">
-            <h2 className="text-2xl font-bold">Biography</h2>
-            <hr className="taper" />
-            <p className="whitespace-pre-wrap leading-7">
-              {monster?.biography ?? (
-                <span className="text-foreground/60">
-                  Your monster&apos;s story will appear here.
-                </span>
-              )}
-            </p>
+            <MonsterBiography
+              monsterId={id}
+              biography={monster?.biography ?? null}
+              editable={monster !== undefined}
+            />
           </section>
           <section className="parchment flex flex-col gap-3 p-7">
             {monster?.stats ? (

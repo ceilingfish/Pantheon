@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState, useTransition } from "react";
+import { Icon } from "@/lib/components/icon";
 import { SummoningCircle } from "@/lib/components/magic";
 import type { MonsterImage } from "@/lib/monsters/queries";
 
@@ -139,18 +140,7 @@ export function Slideshow({
             }}
             className="absolute right-3 top-3 flex size-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
           >
-            <svg
-              aria-hidden
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="size-5"
-            >
-              <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 11v6M14 11v6" />
-            </svg>
+            <Icon name="trash" />
           </button>
         )}
         {confirming && (

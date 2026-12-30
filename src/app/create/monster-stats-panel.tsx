@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { EditButton } from "@/lib/components/icon";
 import { StatBlock } from "@/lib/components/stat-block";
 import { StatEditor } from "@/lib/components/stat-editor";
 import type { MonsterStats } from "@/lib/monsters/stats";
@@ -20,13 +21,7 @@ export function MonsterStatsPanel({
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Stats</h2>
         {!editing && (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="h-10 rounded-full border border-foreground/20 px-4 font-medium transition-colors hover:bg-foreground/5"
-          >
-            Edit stats
-          </button>
+          <EditButton label="Edit stats" onClick={() => setEditing(true)} />
         )}
       </div>
       {editing ? (
