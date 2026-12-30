@@ -6,7 +6,8 @@ import { z } from "zod";
 import { AIError } from "@/lib/ai/openrouter";
 import type { SendResult } from "@/lib/components/chat";
 import { db } from "@/lib/db";
-import { monsterPrompts, monsters } from "@/lib/db/schema";
+import { monsterPrompts, monsters, promptImages } from "@/lib/db/schema";
+import { MAX_PICTURES } from "@/lib/pictures";
 import { paintImage, respondToPrompt, restartImage } from "@/lib/monsters/respond";
 
 // Server actions are public endpoints, so the arguments can be anything.
@@ -14,20 +15,26 @@ const messageSchema = z.object({
   monsterId: z.uuid(),
   text: z.string().trim().min(1).max(4000),
   promptId: z.uuid().optional(),
+  // The browser shrinks pictures to JPEGs well below this size.
+  pictures: z
+    .array(z.file().min(1).max(2_000_000).mime("image/jpeg"))
+    .max(MAX_PICTURES),
 });
 
 /**
  * Stores a message and applies the changes it asks for. The first message
- * creates the monster. Pass `promptId` to retry a message that was stored.
+ * creates the monster. Pass `promptId` to retry a message that was stored,
+ * along with any pictures.
  */
 export async function sendMessage(
   monsterId: string,
   text: string,
   promptId?: string,
+  pictures: File[] = [],
 ): Promise<SendResult> {
-  const input = messageSchema.safeParse({ monsterId, text, promptId });
+  const input = messageSchema.safeParse({ monsterId, text, promptId, pictures });
   if (!input.success) {
-    return { ok: false, error: "That message is empty or too long." };
+    return { ok: false, error: "That message is empty, or too big to send." };
   }
 
   let storedId: string | undefined;
@@ -54,6 +61,7 @@ async function storePrompt({
   monsterId,
   text,
   promptId,
+  pictures,
 }: z.infer<typeof messageSchema>) {
   if (promptId) {
     const [stored] = await db
@@ -68,12 +76,24 @@ async function storePrompt({
     if (!stored) throw new Error("No such prompt");
     return stored.id;
   }
+  const files = await Promise.all(
+    pictures.map(async (picture, position) => ({
+      position,
+      mediaType: picture.type,
+      data: Buffer.from(await picture.arrayBuffer()),
+    })),
+  );
   return db.transaction(async (tx) => {
     await tx.insert(monsters).values({ id: monsterId }).onConflictDoNothing();
     const [stored] = await tx
       .insert(monsterPrompts)
       .values({ monsterId, participant: "user", text })
       .returning({ id: monsterPrompts.id });
+    if (files.length > 0) {
+      await tx
+        .insert(promptImages)
+        .values(files.map((file) => ({ ...file, promptId: stored.id })));
+    }
     return stored.id;
   });
 }

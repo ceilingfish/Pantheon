@@ -57,6 +57,24 @@ function toProviderSchema(schema: z.ZodType) {
   });
 }
 
+export interface ImageFile {
+  mediaType: string;
+  data: Buffer;
+}
+
+/** How OpenRouter takes a picture, both in chats and as a painting reference. */
+export const imagePart = ({ mediaType, data }: ImageFile) => ({
+  type: "image_url" as const,
+  image_url: { url: `data:${mediaType};base64,${data.toString("base64")}` },
+});
+
+interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content:
+    | string
+    | ({ type: "text"; text: string } | ReturnType<typeof imagePart>)[];
+}
+
 export async function generateObject<T extends z.ZodType>({
   schema,
   name,
@@ -64,7 +82,7 @@ export async function generateObject<T extends z.ZodType>({
 }: {
   schema: T;
   name: string;
-  messages: { role: "system" | "user" | "assistant"; content: string }[];
+  messages: ChatMessage[];
 }): Promise<z.infer<T>> {
   const result = completionSchema.parse(
     await post(
@@ -105,14 +123,9 @@ const imageSchema = z.object({
     .min(1),
 });
 
-export interface ImageFile {
-  mediaType: string;
-  data: Buffer;
-}
-
 export async function generateImage(
   prompt: string,
-  reference?: ImageFile,
+  references: ImageFile[] = [],
 ): Promise<ImageFile> {
   const result = imageSchema.parse(
     await post(
@@ -121,15 +134,8 @@ export async function generateImage(
         model: process.env.OPENROUTER_IMAGE_MODEL || "google/gemini-nano-banana-3",
         prompt,
         aspect_ratio: "1:1",
-        ...(reference && {
-          input_references: [
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:${reference.mediaType};base64,${reference.data.toString("base64")}`,
-              },
-            },
-          ],
+        ...(references.length > 0 && {
+          input_references: references.map(imagePart),
         }),
       },
       180_000,

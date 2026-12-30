@@ -1,10 +1,10 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { generateImage, generateObject } from "@/lib/ai/openrouter";
+import { generateImage, generateObject, imagePart } from "@/lib/ai/openrouter";
 import { db } from "@/lib/db";
 import { monsterImages, monsterPrompts, monsters } from "@/lib/db/schema";
-import { getImageFile, getMonster } from "./queries";
+import { getImageFile, getMonster, listPromptImageFiles } from "./queries";
 import { monsterStatsSchema } from "./stats";
 
 const HISTORY_LENGTH = 40;
@@ -48,6 +48,8 @@ Decide what each message changes: the monster's name, biography, stats, picture,
 
 For a new monster, fill in everything from whatever the child gives you, inventing the rest around their idea. Their ideas always win over yours. If a message is a question or only chat, answer it in the summary and change nothing.
 
+The child may attach pictures, such as a drawing, a toy or an animal, for the monster to look like. Look closely at them and carry their shapes, colours and markings into the picture description. If the monster is new, base the rest on them too. The child's words say which parts to use.
+
 - summary: speak to the child, warmly and in simple words. Say what you changed. Don't say the picture is finished, because it is painted after you reply.
 - biography: two or three short paragraphs a child can enjoy hearing read aloud. Exciting or a bit spooky is fine; gore and cruelty are not.
 - stats: a complete, balanced fifth edition stat block that a Dungeon Master can run as written. Hit points, attack bonuses, damage and save DCs should suit the challenge rating. If the child asks for something overpowered, give it to them. Get the arithmetic right:
@@ -78,6 +80,7 @@ export async function respondToPrompt(
   const history = monster.prompts
     .filter(({ id, participant }) => participant === "system" || answered.has(id))
     .slice(-HISTORY_LENGTH);
+  const attachments = await listPromptImageFiles(promptId);
   const currentImage = monster.images.findLast(({ status }) => status === "ready");
 
   const response = await generateObject({
@@ -91,13 +94,19 @@ export async function respondToPrompt(
       })),
       {
         role: "user",
-        content: `<monster>${JSON.stringify({
-          name: monster.name,
-          biography: monster.biography,
-          stats: monster.stats,
-          // The newest description, even if that picture is still being painted.
-          picture: monster.images.at(-1)?.description ?? null,
-        })}</monster>\n\n${prompt.text}`,
+        content: [
+          {
+            type: "text",
+            text: `<monster>${JSON.stringify({
+              name: monster.name,
+              biography: monster.biography,
+              stats: monster.stats,
+              // The newest description, even if that picture is still being painted.
+              picture: monster.images.at(-1)?.description ?? null,
+            })}</monster>\n\n${prompt.text}`,
+          },
+          ...attachments.map(imagePart),
+        ],
       },
     ],
   });
@@ -132,18 +141,20 @@ export async function respondToPrompt(
       })
       .where(eq(monsters.id, monsterId));
 
-    // Every monster gets a first picture, even if the model forgets to ask.
+    // A first picture and attached pictures always need painting, even if the
+    // model forgets to ask.
     const { picture } = response;
     const isFirst = monster.images.length === 0 && response.biography !== null;
     const description =
-      isFirst || response.visibleChange.trim()
-        ? picture.description.trim() || response.biography
+      isFirst || attachments.length > 0 || response.visibleChange.trim()
+        ? picture.description.trim() || response.biography || prompt.text
         : null;
     if (!description) return { summary: response.summary };
     const [image] = await tx
       .insert(monsterImages)
       .values({
         monsterId,
+        promptId,
         description,
         editOf: picture.startOver ? undefined : currentImage?.id,
       })
@@ -159,20 +170,28 @@ export async function paintImage(id: string) {
       .select({
         description: monsterImages.description,
         editOf: monsterImages.editOf,
+        promptId: monsterImages.promptId,
       })
       .from(monsterImages)
       .where(eq(monsterImages.id, id));
-    const reference = image.editOf ? await getImageFile(image.editOf) : undefined;
+    const current = image.editOf ? await getImageFile(image.editOf) : undefined;
+    const attachments = image.promptId
+      ? await listPromptImageFiles(image.promptId)
+      : [];
 
     const file = await generateImage(
       [
-        reference
-          ? "Update this picture of a monster. Keep its style and everything the description doesn't change."
+        current
+          ? "Update the first picture, which shows a monster. Keep its style and everything the description doesn't change."
           : "A richly coloured storybook fantasy illustration of a monster.",
+        attachments.length > 0 &&
+          `${current ? "The other pictures show" : "The pictures attached show"} what the monster should look like. Closely match the shapes, colours, markings and features in them, but paint them in the illustration's own style and don't copy their background.`,
         `The monster: ${image.description}`,
         "Show the whole monster, centred. Suitable for a young child: no gore. No text, borders or watermarks.",
-      ].join("\n\n"),
-      reference,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      current ? [current, ...attachments] : attachments,
     );
     await db
       .update(monsterImages)

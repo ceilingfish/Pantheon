@@ -13,9 +13,9 @@ export function MonsterChat({
 }) {
   const router = useRouter();
 
-  async function send(text: string, promptId?: string) {
+  async function send(text: string, promptId?: string, pictures?: File[]) {
     try {
-      return await sendMessage(monsterId, text, promptId);
+      return await sendMessage(monsterId, text, promptId, pictures);
     } finally {
       // The first message creates the monster, so give the page its address.
       if (new URLSearchParams(location.search).has("monster")) router.refresh();
@@ -29,7 +29,7 @@ export function MonsterChat({
     <Chat
       sendMessageAction={send}
       initialMessages={initialMessages}
-      placeholder="What does your monster look like? Type or press Speak to tell me about it."
+      placeholder="What does your monster look like? Type, press Speak, or add a picture for it to look like."
     />
   );
 }

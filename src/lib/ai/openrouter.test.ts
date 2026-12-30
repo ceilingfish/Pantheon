@@ -60,7 +60,7 @@ describe("generateImage", () => {
   it("sends the picture being edited and decodes the new one", async () => {
     respond("image/png");
     const reference = { mediaType: "image/webp", data: Buffer.from("hi") };
-    await expect(generateImage("a slime", reference)).resolves.toEqual({
+    await expect(generateImage("a slime", [reference])).resolves.toEqual({
       mediaType: "image/png",
       data: Buffer.from("hi"),
     });

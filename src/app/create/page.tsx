@@ -66,6 +66,9 @@ async function Workspace({
                 id: prompt.id,
                 role: prompt.participant === "user" ? "user" : "assistant",
                 text: prompt.text,
+                pictures: prompt.imageIds.map((imageId) => ({
+                  url: `/monsters/prompt-images/${imageId}`,
+                })),
                 status: unanswered ? "failed" : "sent",
                 promptId: prompt.id,
                 error: unanswered ? "This didn't get an answer." : undefined,

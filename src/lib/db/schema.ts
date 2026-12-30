@@ -5,6 +5,7 @@ import {
   type AnyPgColumn,
   customType,
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -52,6 +53,21 @@ export const monsterPrompts = pgTable(
   (table) => [index().on(table.monsterId, table.createdAt)],
 );
 
+/** Pictures the user attached to a prompt for the monster to look like. */
+export const promptImages = pgTable(
+  "monster_prompt_images",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    promptId: uuid("prompt_id")
+      .notNull()
+      .references(() => monsterPrompts.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    mediaType: text("media_type").notNull(),
+    data: bytea().notNull(),
+  },
+  (table) => [index().on(table.promptId)],
+);
+
 export const imageStatus = pgEnum("image_status", ["pending", "ready", "failed"]);
 
 export const monsterImages = pgTable(
@@ -62,6 +78,10 @@ export const monsterImages = pgTable(
       .notNull()
       .references(() => monsters.id, { onDelete: "cascade" }),
     status: imageStatus().notNull().default("pending"),
+    /** The prompt that asked for it, whose attached pictures it should follow. */
+    promptId: uuid("prompt_id").references(() => monsterPrompts.id, {
+      onDelete: "set null",
+    }),
     /** What the monster looks like in this picture. */
     description: text().notNull(),
     /** The picture this one is an edit of, if it isn't a fresh drawing. */

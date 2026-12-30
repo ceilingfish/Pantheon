@@ -3,6 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chat, type SendResult } from "./chat";
 import type { SpeechRecognitionLike } from "@/lib/hooks/use-speech-recognition";
 
+// jsdom can't decode or draw pictures.
+vi.mock("@/lib/pictures", () => ({
+  MAX_PICTURES: 3,
+  shrinkPicture: async (file: File) => {
+    if (file.type !== "image/png") throw new Error("Can't open it");
+    return file;
+  },
+}));
+
 let recognition: FakeRecognition;
 
 class FakeRecognition implements SpeechRecognitionLike {
@@ -47,7 +56,9 @@ const click = (name: string) =>
 const input = () => screen.getByRole("textbox", { name: "Message" });
 const type = (value: string) => fireEvent.change(input(), { target: { value } });
 const log = () => screen.getByRole("log");
-const sendMessage = vi.fn<(text: string, promptId?: string) => Promise<SendResult>>();
+const sendMessage = vi.fn<
+  (text: string, promptId?: string, pictures?: File[]) => Promise<SendResult>
+>();
 const settle = () => act(async () => {});
 
 describe("Chat", () => {
@@ -55,6 +66,9 @@ describe("Chat", () => {
     vi.useFakeTimers();
     sendMessage.mockReset().mockResolvedValue({ ok: true, reply: "Message received." });
     vi.stubGlobal("webkitSpeechRecognition", FakeRecognition);
+    let nextUrl = 0;
+    URL.createObjectURL = () => `blob:${nextUrl++}`;
+    URL.revokeObjectURL = () => {};
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -140,7 +154,7 @@ describe("Chat", () => {
     expect(log()).toHaveTextContent("Thinking…");
     expect(input()).toHaveValue("");
     await settle();
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("hello", undefined);
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("hello", undefined, []);
     expect(log()).toHaveTextContent("Reply: Message received.");
     expect(log()).not.toHaveTextContent("Thinking…");
 
@@ -160,7 +174,7 @@ describe("Chat", () => {
     expect(sendMessage).not.toHaveBeenCalled();
     fireEvent.keyDown(input(), { key: "Enter" });
     await settle();
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("hello", undefined);
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("hello", undefined, []);
   });
 
   it("adds speech to typed text and stops listening when sent", async () => {
@@ -173,7 +187,7 @@ describe("Chat", () => {
     recognition.say({ text: "then spoken", final: true });
     recognition.end();
     await settle();
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("typed then spoken", undefined);
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("typed then spoken", undefined, []);
     expect(input()).toHaveValue("");
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
@@ -205,7 +219,7 @@ describe("Chat", () => {
     expect(log()).toHaveTextContent("The AI is busy.");
     click("Try again");
     await settle();
-    expect(sendMessage).toHaveBeenLastCalledWith("hello", "prompt-1");
+    expect(sendMessage).toHaveBeenLastCalledWith("hello", "prompt-1", []);
     expect(log()).toHaveTextContent("Message received.");
   });
 
@@ -220,5 +234,39 @@ describe("Chat", () => {
       />,
     );
     expect(log()).toHaveTextContent("You: Give it wingsReply: It can fly now!");
+  });
+
+  const png = (name: string) => new File(["x"], name, { type: "image/png" });
+  const choose = async (...files: File[]) => {
+    fireEvent.change(screen.getByLabelText("Choose pictures"), {
+      target: { files },
+    });
+    await settle();
+  };
+
+  it("sends pictures without any text, then clears them", async () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    const [first, second] = [png("a.png"), png("b.png")];
+    await choose(first, second);
+    click("Remove picture 1");
+    click("Send");
+    await settle();
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
+      "Make my monster look like this!",
+      undefined,
+      [second],
+    );
+    expect(screen.getByAltText("Picture you added")).toBeInTheDocument();
+    expect(screen.queryByAltText("Picture 1 to send")).toBeNull();
+  });
+
+  it("explains pictures that can't be opened or don't fit", async () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    await choose(new File(["x"], "a.txt", { type: "text/plain" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("couldn't be opened");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await choose(png("a.png"), png("b.png"), png("c.png"), png("d.png"));
+    expect(screen.getByRole("alert")).toHaveTextContent("3 pictures");
+    expect(screen.getAllByAltText(/to send/)).toHaveLength(3);
   });
 });

@@ -22,7 +22,7 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 ## Monsters
 
-The home page lists the monsters. `/create` starts a new one, and `/create?monster=<id>` edits one. Each message goes to a text model, which updates the name, biography and stats and decides whether a new picture is needed. Pictures are painted in the background and stored in the database.
+The home page lists the monsters. `/create` starts a new one, and `/create?monster=<id>` edits one. Each message goes to a text model, which updates the name, biography and stats and decides whether a new picture is needed. Pictures are painted in the background and stored in the database. Up to three pictures can be attached to a message for the monster to look like; they are sent to both models.
 
 Both models run through [OpenRouter](https://openrouter.ai), so set `OPENROUTER_API_KEY` in `.env.local`. `OPENROUTER_TEXT_MODEL` and `OPENROUTER_IMAGE_MODEL` override the default models.
 
