@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { Slideshow } from "@/lib/components/slideshow";
 import type { MonsterImage } from "@/lib/monsters/queries";
-import { repaint } from "./actions";
+import { deletePicture, repaint } from "./actions";
 
 const POLL_MS = 3000;
 
@@ -39,6 +39,7 @@ export function MonsterSlideshow({
           router.refresh();
         })
       }
+      onDelete={(imageId) => deletePicture(monsterId, imageId)}
     />
   );
 }

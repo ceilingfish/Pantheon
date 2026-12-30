@@ -120,7 +120,7 @@ export function StatEditor({
         />
         <TextField label="Speed" name="speed" defaultValue={stats.speed} />
       </div>
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+      <div className="grid grid-cols-3 gap-3">
         {ABILITIES.map((ability) => (
           <NumberField
             key={ability}
@@ -152,11 +152,11 @@ export function StatEditor({
       </details>
 
       {failed && (
-        <p role="alert" className="text-red-700 dark:text-red-400">
+        <p role="alert" className="text-danger">
           Couldn&apos;t save the stats. Check them and try again.
         </p>
       )}
-      <div className="sticky bottom-0 flex justify-end gap-3 bg-background py-3">
+      <div className="sticky -bottom-3 -mx-3 flex justify-end gap-3 rounded-xl bg-background p-3">
         <button type="button" onClick={onCancel} disabled={saving} className={BUTTON}>
           Cancel
         </button>

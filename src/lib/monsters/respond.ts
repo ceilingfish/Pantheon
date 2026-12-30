@@ -1,5 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { generateImage, generateObject, imagePart } from "@/lib/ai/openrouter";
 import { db } from "@/lib/db";
@@ -161,7 +161,11 @@ export async function respondToPrompt(
         monsterId,
         promptId,
         description,
-        editOf: picture.startOver ? undefined : currentImage?.id,
+        // Looked up again, as it may have been deleted while the AI was thinking.
+        editOf:
+          picture.startOver || !currentImage
+            ? undefined
+            : sql`(select id from monster_images where id = ${currentImage.id})`,
       })
       .returning({ id: monsterImages.id });
     return { summary: response.summary, imageId: image.id };
@@ -221,4 +225,21 @@ export async function restartImage(monsterId: string) {
     .where(eq(monsterImages.id, newest.id))
     .returning({ id: monsterImages.id });
   return image?.id;
+}
+
+/** Permanently deletes a picture, if the monster has it. */
+export async function deleteImage(monsterId: string, imageId: string) {
+  const images = (await getMonster(monsterId))?.images ?? [];
+  const index = images.findIndex(({ id }) => id === imageId);
+  if (index === -1) return;
+  // Older failures are hidden, but one would show up if it became the newest.
+  const failures = images
+    .slice(0, index)
+    .filter(({ status }) => status === "failed");
+  await db.delete(monsterImages).where(
+    inArray(
+      monsterImages.id,
+      [images[index], ...failures].map(({ id }) => id),
+    ),
+  );
 }

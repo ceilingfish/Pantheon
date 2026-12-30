@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Alegreya, Cinzel } from "next/font/google";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -8,6 +9,14 @@ import { getMonster } from "@/lib/monsters/queries";
 import { MonsterChat } from "./monster-chat";
 import { MonsterSlideshow } from "./monster-slideshow";
 import { MonsterStatsPanel } from "./monster-stats-panel";
+import "./dungeon.css";
+
+const titleFont = Cinzel({ variable: "--font-title", subsets: ["latin"] });
+const storyFont = Alegreya({
+  variable: "--font-story",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+});
 
 export const metadata: Metadata = {
   title: "Create a monster",
@@ -16,7 +25,10 @@ export const metadata: Metadata = {
 
 export default function CreatePage({ searchParams }: PageProps<"/create">) {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-6 py-6 font-sans lg:h-dvh lg:flex-none">
+    <main
+      className={`dungeon ${titleFont.variable} ${storyFont.variable} mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-6 py-6 lg:h-dvh lg:flex-none`}
+    >
+      <TornEdge />
       <Link href="/" className="self-start text-foreground/70 hover:underline">
         ← All monsters
       </Link>
@@ -26,6 +38,18 @@ export default function CreatePage({ searchParams }: PageProps<"/create">) {
         <Workspace searchParams={searchParams} />
       </Suspense>
     </main>
+  );
+}
+
+/** Roughens the edges of the parchment in dungeon.css. */
+function TornEdge() {
+  return (
+    <svg aria-hidden className="absolute size-0">
+      <filter id="torn-edge">
+        <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" />
+        <feDisplacementMap in="SourceGraphic" scale="9" />
+      </filter>
+    </svg>
   );
 }
 
@@ -49,7 +73,7 @@ async function Workspace({
   return (
     // The key keeps one monster's conversation from showing on another.
     <div key={id} className="flex min-h-0 flex-1 flex-col gap-4">
-      <h1 className="text-3xl font-semibold tracking-tight">
+      <h1 className="text-4xl font-bold tracking-wide">
         {monster?.name ?? "New monster"}
       </h1>
       <div className="grid min-h-0 flex-1 gap-8 lg:grid-cols-2">
@@ -76,14 +100,15 @@ async function Workspace({
             })}
           />
         </section>
-        <div className="flex min-h-0 flex-col gap-8 lg:overflow-y-auto lg:pr-2">
+        <div className="flex min-h-0 flex-col gap-8 lg:overflow-y-auto lg:p-3">
           <MonsterSlideshow
             monsterId={id}
             name={monster?.name ?? "Your monster"}
             images={monster?.images ?? []}
           />
-          <section className="flex flex-col gap-2">
-            <h2 className="text-xl font-semibold">Biography</h2>
+          <section className="parchment flex flex-col gap-2 p-7">
+            <h2 className="text-2xl font-bold">Biography</h2>
+            <hr className="taper" />
             <p className="whitespace-pre-wrap leading-7">
               {monster?.biography ?? (
                 <span className="text-foreground/60">
@@ -92,12 +117,12 @@ async function Workspace({
               )}
             </p>
           </section>
-          <section className="flex flex-col gap-3">
+          <section className="parchment flex flex-col gap-3 p-7">
             {monster?.stats ? (
               <MonsterStatsPanel monsterId={id} stats={monster.stats} />
             ) : (
               <>
-                <h2 className="text-xl font-semibold">Stats</h2>
+                <h2 className="text-2xl font-bold">Stats</h2>
                 <p className="text-foreground/60">
                   Its Dungeons &amp; Dragons stats will appear here.
                 </p>

@@ -29,7 +29,7 @@ export function MonsterChat({
     <Chat
       sendMessageAction={send}
       initialMessages={initialMessages}
-      placeholder="What does your monster look like? Type, press Speak, or add a picture for it to look like."
+      placeholder="What does your monster look like? Type, press the microphone, or drop in a picture for it to look like."
     />
   );
 }

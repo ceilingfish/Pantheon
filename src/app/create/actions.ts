@@ -9,7 +9,12 @@ import type { SendResult } from "@/lib/components/chat";
 import { db } from "@/lib/db";
 import { monsterPrompts, monsters, promptImages } from "@/lib/db/schema";
 import { MAX_PICTURES } from "@/lib/pictures";
-import { paintImage, respondToPrompt, restartImage } from "@/lib/monsters/respond";
+import {
+  deleteImage,
+  paintImage,
+  respondToPrompt,
+  restartImage,
+} from "@/lib/monsters/respond";
 import { type MonsterStats, monsterStatsSchema } from "@/lib/monsters/stats";
 
 // Server actions are public endpoints, so the arguments can be anything.
@@ -104,6 +109,12 @@ async function storePrompt({
 export async function repaint(monsterId: string) {
   const imageId = await restartImage(z.uuid().parse(monsterId));
   if (imageId) after(() => paintImage(imageId));
+}
+
+/** Permanently deletes one of a monster's pictures. */
+export async function deletePicture(monsterId: string, imageId: string) {
+  await deleteImage(z.uuid().parse(monsterId), z.uuid().parse(imageId));
+  refresh();
 }
 
 /** Replaces a monster's stats with ones edited by hand. */

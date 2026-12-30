@@ -260,6 +260,26 @@ describe("Chat", () => {
     expect(screen.queryByAltText("Picture 1 to send")).toBeNull();
   });
 
+  it("adds pictures dropped anywhere on the page", async () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    const dataTransfer = { types: ["Files"], files: [png("a.png")] };
+    // fireEvent returns false when the browser's own handling is prevented.
+    expect(fireEvent.dragOver(document.body, { dataTransfer })).toBe(false);
+    expect(screen.getByText("Drop pictures to add them")).toBeInTheDocument();
+    expect(fireEvent.drop(document.body, { dataTransfer })).toBe(false);
+    await settle();
+    expect(screen.queryByText("Drop pictures to add them")).toBeNull();
+    expect(screen.getByAltText("Picture 1 to send")).toBeInTheDocument();
+  });
+
+  it("leaves dragged text to the browser", () => {
+    render(<Chat sendMessageAction={sendMessage} />);
+    const dataTransfer = { types: ["text/plain"], files: [] };
+    expect(fireEvent.dragOver(input(), { dataTransfer })).toBe(true);
+    expect(fireEvent.drop(input(), { dataTransfer })).toBe(true);
+    expect(screen.queryByText("Drop pictures to add them")).toBeNull();
+  });
+
   it("explains pictures that can't be opened or don't fit", async () => {
     render(<Chat sendMessageAction={sendMessage} />);
     await choose(new File(["x"], "a.txt", { type: "text/plain" }));

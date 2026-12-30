@@ -1,0 +1,263 @@
+/*
+ * The Dungeons & Dragons look of the create page. Change the colours in the
+ * first two rules to change the mood: everything else is drawn from them.
+ *
+ * Both rules replace --background and --foreground, so the ordinary
+ * bg-background and text-foreground utilities pick up whichever they are in.
+ */
+.dungeon {
+  --background: #1b1722;
+  --foreground: #f1e6cf;
+  --danger: #ff9d8a;
+  --accent: #e9b95a;
+  --stone: #211d28;
+  --torch: #ff9a3c;
+  --magic: #a96bff;
+  --magic-bright: #e6d2ff;
+
+  isolation: isolate;
+  color: var(--foreground);
+  color-scheme: dark;
+  scrollbar-color: color-mix(in srgb, var(--accent) 55%, transparent) transparent;
+  font-family: var(--font-story), Georgia, serif;
+  font-size: 1.125rem;
+}
+
+.parchment {
+  --background: #f7ebcb;
+  --foreground: #35210f;
+  --danger: #9b1c12;
+  --accent: #7c1d12;
+  --paper: #ecd9ac;
+  --paper-edge: #8a5a24;
+
+  position: relative;
+  isolation: isolate;
+  color: var(--foreground);
+  color-scheme: light;
+}
+
+/* Shows when a phone scrolls past the end of the page. */
+body:has(.dungeon) {
+  background: #0d0b11;
+}
+
+.dungeon :is(h1, h2, h3, legend, summary),
+.dungeon .engraved {
+  font-family: var(--font-title), Georgia, serif;
+}
+
+.dungeon h1 {
+  color: var(--accent);
+  text-shadow:
+    0 2px 0 rgb(0 0 0 / 0.7),
+    0 0 28px color-mix(in srgb, var(--torch) 55%, transparent);
+}
+
+.parchment :is(h2, h3, legend, summary) {
+  color: var(--accent);
+}
+
+/* The wall: blocks of stone, with grain, darker towards the edges. */
+.dungeon::before,
+.dungeon::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.dungeon::before {
+  background:
+    radial-gradient(ellipse at 50% 35%, transparent 35%, rgb(0 0 0 / 0.72) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .05' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.5 0 0 0 -.45'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='200' fill='none'%3E%3Cg stroke='%23000' stroke-opacity='.6' stroke-width='7'%3E%3Cpath d='M0 0H360M0 100H360M0 200H360M70 0V100M250 0V100M150 100V200M335 100V200'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-opacity='.09' stroke-width='2'%3E%3Cpath d='M75 5H245M255 5H360M0 5H65M75 5V95M255 5V95M0 105H145M155 105H330M340 105H360M155 105V195M340 105V195'/%3E%3C/g%3E%3C/svg%3E"),
+    var(--stone);
+}
+
+/* Two torches just out of sight. Only opacity moves, which is cheap. */
+.dungeon::after {
+  background:
+    radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--torch) 42%, transparent), transparent 38rem),
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--torch) 32%, transparent), transparent 34rem);
+  mix-blend-mode: screen;
+  animation: torchlight 5s ease-in-out infinite;
+}
+
+/* A sheet with a torn, scorched edge. The page places the #torn-edge filter. */
+.parchment::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 4px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018 .03' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .3 0 0 0 0 .1 .9 0 0 0 -.33'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--paper);
+  box-shadow:
+    inset 0 0 14px color-mix(in srgb, var(--paper-edge) 85%, transparent),
+    inset 0 0 60px color-mix(in srgb, var(--paper-edge) 40%, transparent);
+  filter: url("#torn-edge") drop-shadow(0 6px 10px rgb(0 0 0 / 0.55));
+}
+
+/* The picture hangs in a gilded frame. */
+.gilded {
+  border: 3px solid var(--accent);
+  outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 5px;
+  box-shadow:
+    0 0 0 5px #17131d,
+    0 10px 40px rgb(0 0 0 / 0.7),
+    0 0 50px color-mix(in srgb, var(--torch) 22%, transparent);
+}
+
+/* The tapered rule between the parts of a printed stat block. */
+.taper {
+  height: 5px;
+  border: 0;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* What you say is a spell being cast; it glows until it is answered. */
+.spell {
+  border: 1px solid color-mix(in srgb, var(--magic) 75%, transparent);
+  background: linear-gradient(140deg, #46297a, #2a1a4d);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--magic) 35%, transparent);
+}
+
+.spell-pending {
+  animation: spell-hum 1.6s ease-in-out infinite alternate;
+}
+
+.spell-cast {
+  animation: spell-cast 700ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+
+/* The same cast first, so it doesn't play again once the glow stops. */
+.spell-cast.spell-pending {
+  animation:
+    spell-cast 700ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards,
+    spell-hum 900ms ease-in-out infinite alternate;
+}
+
+/* The answer burns its way onto the parchment from the top. */
+.scroll-reveal {
+  mask-image: linear-gradient(#000 45%, transparent 60%);
+  mask-size: 100% 250%;
+  mask-position: 0 0;
+  animation: scroll-reveal 1.4s ease-out backwards;
+}
+
+.gem {
+  background: radial-gradient(circle at 35% 28%, var(--magic-bright), var(--magic) 45%, #4d2396);
+  color: #fff;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--magic) 65%, transparent);
+}
+
+.gem:disabled {
+  box-shadow: none;
+}
+
+/* See magic.tsx. Each spark brings its own direction, size and delay. */
+.spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--size);
+  height: var(--size);
+  background: var(--spark, var(--magic-bright));
+  /* A four-pointed star. */
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  opacity: 0;
+  animation: spark-fly 1.3s ease-out var(--delay);
+}
+
+.summoning-circle {
+  color: color-mix(in srgb, var(--magic) 60%, var(--magic-bright));
+  filter: drop-shadow(0 0 7px var(--magic));
+  animation: summon-in 500ms ease-out backwards;
+}
+
+.summoning-circle g {
+  transform-origin: center;
+  animation: turn 9s linear infinite;
+}
+
+.summoning-circle g + g {
+  animation-duration: 6s;
+  animation-direction: reverse;
+}
+
+.summoning-circle circle:last-child {
+  transform-origin: center;
+  animation: heart-glow 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes torchlight {
+  0%, 100% { opacity: 0.85; }
+  22% { opacity: 1; }
+  38% { opacity: 0.78; }
+  55% { opacity: 0.95; }
+  72% { opacity: 0.8; }
+}
+
+@keyframes spell-hum {
+  to { box-shadow: 0 0 34px color-mix(in srgb, var(--magic) 85%, transparent); }
+}
+
+@keyframes spell-cast {
+  from {
+    opacity: 0;
+    transform: translateY(70px) scale(0.55);
+    filter: brightness(3) blur(5px);
+  }
+  60% { filter: brightness(1.7) blur(0); }
+}
+
+@keyframes scroll-reveal {
+  from {
+    mask-position: 0 100%;
+    filter: brightness(1.6) sepia(1);
+    transform: translateY(10px);
+  }
+}
+
+@keyframes spark-fly {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  30% { opacity: 1; }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(180deg) scale(1);
+  }
+}
+
+@keyframes summon-in {
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-120deg);
+  }
+}
+
+@keyframes turn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes heart-glow {
+  from {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dungeon,
+  .dungeon *,
+  .dungeon::after {
+    animation: none !important;
+  }
+}

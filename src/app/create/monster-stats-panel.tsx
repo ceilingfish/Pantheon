@@ -18,7 +18,7 @@ export function MonsterStatsPanel({
   return (
     <>
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">Stats</h2>
+        <h2 className="text-2xl font-bold">Stats</h2>
         {!editing && (
           <button
             type="button"
