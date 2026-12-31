@@ -36,3 +36,9 @@ export async function login(
   });
   redirect(redirectPath(data.get("redirect_uri")));
 }
+
+/** Forgets the passcode in this browser. */
+export async function logout() {
+  (await cookies()).delete(ACCESS_COOKIE);
+  redirect("/login");
+}
