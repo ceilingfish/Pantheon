@@ -1,7 +1,19 @@
 "use client";
 
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type FormEvent,
+  Fragment,
+  type KeyboardEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+import { Icon } from "@/lib/components/icon";
+import { Sparks, SummoningCircle } from "@/lib/components/magic";
 import { type SpeechStatus, useSpeechRecognition } from "@/lib/hooks/use-speech-recognition";
+import { MAX_PICTURES, shrinkPicture } from "@/lib/pictures";
 
 const STATUS_TEXT: Record<SpeechStatus, string> = {
   idle: "",
@@ -10,28 +22,63 @@ const STATUS_TEXT: Record<SpeechStatus, string> = {
   stopping: "Finishing…",
 };
 
-interface Message {
-  id: number;
+export interface Picture {
+  url: string;
+  /** Only set for pictures added in this visit. */
+  file?: File;
+}
+
+export interface Message {
+  id: string;
   role: "user" | "assistant";
   text: string;
   status: "sending" | "sent" | "failed";
+  pictures?: Picture[];
+  /** Set once the server has stored the message, so a retry can refer to it. */
+  promptId?: string;
+  error?: string;
+  /** Set for messages from this visit, which arrive with a flourish. */
+  isNew?: boolean;
 }
+
+export type SendResult =
+  | { ok: true; reply: string }
+  | { ok: false; error: string; promptId?: string };
 
 export function Chat({
   sendMessageAction,
+  initialMessages = [],
+  placeholder = "Type or speak a message to get started.",
+  pictureOnlyText = "Make it look like this!",
 }: {
-  sendMessageAction: (text: string) => Promise<string>;
+  sendMessageAction: (
+    text: string,
+    promptId?: string,
+    pictures?: File[],
+  ) => Promise<SendResult>;
+  /** Only read on the first render; later messages are added by sending. */
+  initialMessages?: Message[];
+  placeholder?: string;
+  /** Sent with pictures that have no message of their own. */
+  pictureOnlyText?: string;
 }) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState(initialMessages);
   const { status, text, error, start, stop, setText, reset } =
     useSpeechRecognition();
+  const [pictures, setPictures] = useState<Picture[]>([]);
+  const [pictureError, setPictureError] = useState<string>();
+  const [addingPictures, setAddingPictures] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const nextIdRef = useRef(0);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const active = status !== "idle";
   const sending = messages.some((message) => message.status === "sending");
-  const canSend = !sending && text.trim() !== "";
+  const casts = messages.filter(({ isNew, role }) => isNew && role === "user").length;
+  const canSend =
+    !sending && !addingPictures && (text.trim() !== "" || pictures.length > 0);
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
@@ -44,39 +91,125 @@ export function Chat({
     }
   }, [active, text]);
 
-  async function deliver(id: number, body: string) {
-    const setStatus = (status: Message["status"]) =>
+  async function deliver({ id, text, promptId, pictures }: Message) {
+    const update = (changes: Partial<Message>) =>
       setMessages((current) =>
         current.map((message) =>
-          message.id === id ? { ...message, status } : message,
+          message.id === id ? { ...message, ...changes } : message,
         ),
       );
 
-    setStatus("sending");
+    update({ status: "sending", error: undefined });
     try {
-      const reply = await sendMessageAction(body);
-      setStatus("sent");
-      const replyId = nextIdRef.current++;
+      const result = await sendMessageAction(
+        text,
+        promptId,
+        // The server keeps the pictures of a message that it has stored.
+        promptId ? [] : pictures?.flatMap(({ file }) => file ?? []),
+      );
+      if (!result.ok) {
+        update({
+          status: "failed",
+          error: result.error,
+          promptId: result.promptId ?? promptId,
+        });
+        return;
+      }
+      update({ status: "sent" });
+      const replyId = `new-${nextIdRef.current++}`;
       setMessages((current) => [
         ...current,
-        { id: replyId, role: "assistant", text: reply, status: "sent" },
+        { id: replyId, role: "assistant", text: result.reply, status: "sent", isNew: true },
       ]);
     } catch {
-      setStatus("failed");
+      update({ status: "failed" });
     }
+  }
+
+  async function addPictures(files: File[]) {
+    const room = MAX_PICTURES - pictures.length;
+    setPictureError(
+      files.length > room
+        ? `You can add ${MAX_PICTURES} pictures to a message.`
+        : undefined,
+    );
+    setAddingPictures(true);
+    const results = await Promise.allSettled(files.slice(0, room).map(shrinkPicture));
+    setAddingPictures(false);
+    const added = results.flatMap((result) =>
+      result.status === "fulfilled"
+        ? { file: result.value, url: URL.createObjectURL(result.value) }
+        : [],
+    );
+    setPictures((current) => [...current, ...added]);
+    if (added.length < results.length) {
+      setPictureError("That picture couldn't be opened. Try a JPEG or PNG.");
+    }
+  }
+
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const files = [...(event.target.files ?? [])];
+    // Otherwise choosing the same file again wouldn't count as a change.
+    event.target.value = "";
+    void addPictures(files);
+  }
+
+  const handleDrop = useEffectEvent((files: File[]) => {
+    if (files.length > 0 && !addingPictures) void addPictures(files);
+  });
+
+  // Pictures can be dropped anywhere on the page. A near miss would otherwise
+  // make the browser open the picture and lose the message.
+  useEffect(() => {
+    const hasFiles = (event: DragEvent) =>
+      event.dataTransfer?.types.includes("Files") ?? false;
+    const onDragOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      setDragging(true);
+    };
+    const onDragLeave = (event: DragEvent) => {
+      // There's only no related target when the drag leaves the window.
+      if (!event.relatedTarget) setDragging(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      setDragging(false);
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      handleDrop([...(event.dataTransfer?.files ?? [])]);
+    };
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, []);
+
+  function removePicture({ url }: Picture) {
+    URL.revokeObjectURL(url);
+    setPictures((current) => current.filter((picture) => picture.url !== url));
+    setPictureError(undefined);
   }
 
   function send() {
     if (!canSend) return;
-    const id = nextIdRef.current++;
-    const body = text.trim();
-    setMessages((current) => [
-      ...current,
-      { id, role: "user", text: body, status: "sending" },
-    ]);
+    const message: Message = {
+      id: `new-${nextIdRef.current++}`,
+      role: "user",
+      text: text.trim() || pictureOnlyText,
+      pictures,
+      status: "sending",
+      isNew: true,
+    };
+    setMessages((current) => [...current, message]);
     reset();
+    setPictures([]);
+    setPictureError(undefined);
     inputRef.current?.focus();
-    void deliver(id, body);
+    void deliver(message);
   }
 
   function handleSubmit(event: FormEvent) {
@@ -99,62 +232,106 @@ export function Chat({
         role="log"
         aria-label="Conversation"
         tabIndex={0}
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-2"
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-2 py-3"
       >
         {messages.length === 0 && (
-          <p className="m-auto text-foreground/60">
-            Type or speak a message to get started.
-          </p>
+          <p className="m-auto text-center text-foreground/60">{placeholder}</p>
         )}
         {messages.map((message) => (
-          <div
-            key={message.id}
-            className={`flex max-w-[80%] flex-col gap-1 ${
-              message.role === "user" ? "items-end self-end" : "self-start"
-            }`}
-          >
-            <p
-              className={`max-w-full whitespace-pre-wrap rounded-2xl px-4 py-2 leading-7 wrap-anywhere ${
-                message.role === "user"
-                  ? "bg-foreground text-background"
-                  : "bg-foreground/10"
+          <Fragment key={message.id}>
+            <div
+              className={`relative flex max-w-[80%] flex-col gap-1 ${
+                message.role === "user" ? "items-end self-end" : "self-start"
               }`}
             >
-              <span className="sr-only">
-                {message.role === "user" ? "You: " : "Reply: "}
-              </span>
-              {message.text}
-            </p>
+              {message.pictures?.map(({ url }) => (
+                // Local previews and small files, so there's nothing to optimise.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={url}
+                  src={url}
+                  alt="Picture you added"
+                  className="max-h-48 max-w-full rounded-lg"
+                />
+              ))}
+              <p
+                className={`max-w-full whitespace-pre-wrap leading-7 wrap-anywhere ${
+                  message.role === "user"
+                    ? `spell rounded-2xl px-4 py-2 ${message.isNew ? "spell-cast" : ""} ${
+                          message.status === "sending" ? "spell-pending" : ""
+                        }`
+                    : `parchment px-5 py-3 ${message.isNew ? "scroll-reveal" : ""}`
+                }`}
+              >
+                <span className="sr-only">
+                  {message.role === "user" ? "You: " : "Reply: "}
+                </span>
+                {message.text}
+              </p>
+              {message.status === "failed" && (
+                <p className="text-sm text-danger">
+                  {message.error ?? "Couldn't send."}{" "}
+                  <button
+                    type="button"
+                    onClick={() => deliver(message)}
+                    disabled={sending}
+                    className="font-medium underline disabled:opacity-40"
+                  >
+                    Try again
+                  </button>
+                </p>
+              )}
+              {message.isNew && message.role === "assistant" && (
+                <Sparks color="var(--accent)" />
+              )}
+            </div>
             {message.status === "sending" && (
-              <p className="text-sm text-foreground/60">Sending…</p>
-            )}
-            {message.status === "failed" && (
-              <p className="text-sm text-red-700 dark:text-red-400">
-                Couldn&apos;t send.{" "}
-                <button
-                  type="button"
-                  onClick={() => deliver(message.id, message.text)}
-                  disabled={sending}
-                  className="font-medium underline disabled:opacity-40"
-                >
-                  Try again
-                </button>
+              <p className="flex items-center gap-3 self-start text-foreground/70">
+                <SummoningCircle />
+                Thinking…
               </p>
             )}
-          </div>
+          </Fragment>
         ))}
       </div>
 
-      {error && (
-        <p role="alert" className="text-red-700 dark:text-red-400">
-          {error}
+      {(error || pictureError) && (
+        <p role="alert" className="text-danger">
+          {error ?? pictureError}
         </p>
       )}
 
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-2 rounded-3xl border border-foreground/20 p-3 focus-within:border-foreground/50"
+        className="relative flex flex-col gap-2 rounded-3xl border border-accent/50 bg-background/80 p-3 focus-within:border-accent"
       >
+        {dragging && (
+          <div className="pointer-events-none absolute -inset-px z-10 flex items-center justify-center rounded-3xl border-2 border-dashed border-foreground/50 bg-background/95 font-medium">
+            Drop pictures to add them
+          </div>
+        )}
+        {pictures.length > 0 && (
+          <ul className="flex flex-wrap gap-2 px-2 pt-1">
+            {pictures.map((picture, index) => (
+              <li key={picture.url} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={picture.url}
+                  alt={`Picture ${index + 1} to send`}
+                  className="size-20 rounded-xl object-cover"
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove picture ${index + 1}`}
+                  onClick={() => removePicture(picture)}
+                  className="absolute -right-2 -top-2 flex size-7 items-center justify-center rounded-full bg-black/75 text-white hover:bg-black"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea
           ref={inputRef}
           aria-label="Message"
@@ -172,9 +349,30 @@ export function Chat({
             type="button"
             onClick={active ? stop : start}
             disabled={status === "stopping"}
-            className="h-10 rounded-full border border-foreground/20 px-4 font-medium transition-colors hover:bg-foreground/5 disabled:opacity-40"
+            aria-label={active ? "Stop" : "Speak"}
+            title={active ? "Stop" : "Speak"}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-foreground/20 transition-colors hover:bg-foreground/5 disabled:opacity-40"
           >
-            {active ? "Stop" : "Speak"}
+            <Icon name={active ? "stop" : "microphone"} />
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            aria-label="Choose pictures"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={addingPictures || pictures.length >= MAX_PICTURES}
+            aria-label="Add picture"
+            title="Add picture"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-foreground/20 transition-colors hover:bg-foreground/5 disabled:opacity-40"
+          >
+            <Icon name="paperclip" />
           </button>
           <p role="status" className="flex items-center gap-2 text-foreground/70">
             {status === "listening" && (
@@ -185,13 +383,19 @@ export function Chat({
             )}
             {STATUS_TEXT[status]}
           </p>
-          <button
-            type="submit"
-            disabled={!canSend}
-            className="ml-auto h-10 rounded-full bg-foreground px-5 font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-40"
-          >
-            Send
-          </button>
+          {/* Outside the button, which fades while a message is on its way. */}
+          <div className="relative ml-auto shrink-0">
+            {casts > 0 && <Sparks key={casts} />}
+            <button
+              type="submit"
+              disabled={!canSend}
+              aria-label="Send"
+              title="Send"
+              className="gem flex size-10 items-center justify-center rounded-full transition hover:brightness-125 disabled:opacity-40"
+            >
+              <Icon name="arrowUp" />
+            </button>
+          </div>
         </div>
       </form>
     </>

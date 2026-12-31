@@ -20,6 +20,12 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Creations
+
+The home page lists the monsters, weapons, spells and dungeons. `/create`, `/create/weapon`, `/create/spell` and `/create/dungeon` start a new one, and adding `?monster=<id>`, `?weapon=<id>`, `?spell=<id>` or `?dungeon=<id>` edits one. They all share the `monsters` tables, told apart by `kind`. Each message goes to a text model, which updates the name, biography and stats and decides whether a new picture is needed. A dungeon's stats are its rooms and how they connect; `src/lib/creations/dungeon-layout.ts` works out where they go on the map. Pictures are painted in the background and stored in the database, and can be deleted from the slideshow. One picture is the default: the newest, unless another is chosen in the slideshow. It is shown on the home page, and is used to draw a small icon of each monster, weapon and spell for dungeon maps, which is redrawn when the default changes. `pnpm icons:generate` draws any that are missing; each one is an image paid for through OpenRouter. The name, biography and stats can also be edited by hand. Up to three pictures can be attached to a message for the monster to look like; they are sent to both models, along with the newest finished picture so that changes are based on what it really looks like.
+
+Both models run through [OpenRouter](https://openrouter.ai), so set `OPENROUTER_API_KEY` in `.env.local`. `OPENROUTER_TEXT_MODEL` and `OPENROUTER_IMAGE_MODEL` override the default models.
+
 ## Database
 
 Postgres runs in Docker, and [Drizzle](https://orm.drizzle.team) manages its schema. For first-time setup, copy `.env.example` to `.env.local`, then start the database with `pnpm db:up`.
