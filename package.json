@@ -16,6 +16,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
+    "railway:plan": "railway config plan",
+    "railway:apply": "railway config apply",
     "icons:generate": "tsx --conditions=react-server scripts/generate-icons.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
@@ -44,6 +46,7 @@
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
     "pg": "^8.23.1",
+    "railway": "^3.26.0",
     "tailwindcss": "4.3.3",
     "tsx": "4.23.18",
     "typescript": "^5",

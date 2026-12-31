@@ -50,8 +50,14 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Deploying
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The app runs on [Railway](https://railway.com), which deploys each push to `main`. `.railway/railway.ts` defines the project: a Postgres database and the app.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Railway doesn't read `.railway/railway.ts` when it deploys, so changes to it are applied by hand with the [Railway CLI](https://docs.railway.com/cli):
+
+1. Run `railway login`, then `railway link` and choose the `Patheon` project.
+2. Preview the changes with `pnpm railway:plan`.
+3. Make them with `pnpm railway:apply`.
+
+`OPENROUTER_API_KEY` is set in Railway, on the app's Variables tab. Any other variable needs adding to `.railway/railway.ts`, or the next apply removes it.

@@ -1,0 +1,26 @@
+import {
+  defineRailway,
+  github,
+  postgres,
+  preserve,
+  project,
+  service,
+} from "railway/iac";
+
+// Everything in the Railway project. Removing a resource from this file deletes
+// it on the next `pnpm railway:apply`, including the database and its data.
+export default defineRailway(() => {
+  const db = postgres("Postgres");
+
+  // Named after the GitHub repository. Renaming it here would replace the service.
+  const app = service("Patheon", {
+    source: github("ceilingfish/Patheon", { branch: "main" }),
+    env: {
+      DATABASE_URL: db.env.DATABASE_URL,
+      // Set in Railway, so the key stays out of the repository.
+      OPENROUTER_API_KEY: preserve(),
+    },
+  });
+
+  return project("Patheon", { resources: [db, app] });
+});
