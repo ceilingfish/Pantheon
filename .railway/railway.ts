@@ -19,6 +19,8 @@ export default defineRailway(() => {
     // Runs in its own container from the new image. If it fails, the deploy
     // stops and the previous version stays up.
     preDeploy: "node scripts/migrate.mts",
+    healthcheck: "/health",
+    healthcheckTimeout: 120,
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
       // Set in Railway, so the key stays out of the repository.

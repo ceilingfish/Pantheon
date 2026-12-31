@@ -52,7 +52,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Deploying
 
-The app runs on [Railway](https://railway.com), which builds the `Dockerfile` and deploys each push to `main`. `.railway/railway.ts` defines the project: a Postgres database and the app. Before each deploy, `scripts/migrate.mts` applies any new migrations in a container of its own; if that fails, the previous version stays up.
+The app runs on [Railway](https://railway.com), which builds the `Dockerfile` and deploys each push to `main`. `.railway/railway.ts` defines the project: a Postgres database and the app. Before each deploy, `scripts/migrate.mts` applies any new migrations in a container of its own; if that fails, the previous version stays up. The new version takes over once `/health` responds.
 
 Railway doesn't read `.railway/railway.ts` when it deploys, so changes to it are applied by hand with the [Railway CLI](https://docs.railway.com/cli):
 
