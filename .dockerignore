@@ -1,0 +1,9 @@
+.git
+.next
+.railway
+node_modules
+coverage
+.env*
+*.tsbuildinfo
+Dockerfile
+.dockerignore

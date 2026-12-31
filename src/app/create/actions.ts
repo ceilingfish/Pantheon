@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
+import { requireAccess } from "@/lib/access/require-access";
 import { AIError } from "@/lib/ai/openrouter";
 import type { SendResult } from "@/lib/components/chat";
 import { type Kind, kindSchema, type Stats } from "@/lib/creations/kinds";
@@ -45,6 +46,7 @@ export async function sendMessage(
   promptId?: string,
   pictures: File[] = [],
 ): Promise<SendResult> {
+  await requireAccess();
   const input = messageSchema.safeParse({ kind, monsterId, text, promptId, pictures });
   if (!input.success) {
     return { ok: false, error: "That message is empty, or too big to send." };
@@ -86,6 +88,7 @@ async function updateIcons(creationId: string) {
 
 /** Makes sure a creation has an icon, when it is put in a dungeon. */
 export async function prepareIcon(monsterId: string) {
+  await requireAccess();
   await updateIcons(z.uuid().parse(monsterId));
   refresh();
 }
@@ -134,12 +137,14 @@ async function storePrompt({
 
 /** Tries again to paint a monster's newest picture after it failed. */
 export async function repaint(monsterId: string) {
+  await requireAccess();
   const imageId = await restartImage(z.uuid().parse(monsterId));
   if (imageId) paintLater(monsterId, imageId);
 }
 
 /** Makes one of a creation's pictures its default, which its icon is drawn from. */
 export async function setDefaultPicture(monsterId: string, imageId: string) {
+  await requireAccess();
   await chooseDefaultImage(z.uuid().parse(monsterId), z.uuid().parse(imageId));
   await updateIcons(monsterId);
   refresh();
@@ -147,6 +152,7 @@ export async function setDefaultPicture(monsterId: string, imageId: string) {
 
 /** Permanently deletes one of a monster's pictures. */
 export async function deletePicture(monsterId: string, imageId: string) {
+  await requireAccess();
   await deleteImage(z.uuid().parse(monsterId), z.uuid().parse(imageId));
   await updateIcons(monsterId);
   refresh();
@@ -154,6 +160,7 @@ export async function deletePicture(monsterId: string, imageId: string) {
 
 /** Replaces a monster's name or biography with one edited by hand. */
 export async function saveDetails(monsterId: string, details: MonsterDetails) {
+  await requireAccess();
   await db
     .update(monsters)
     .set({ ...monsterDetailsSchema.parse(details), updatedAt: new Date() })
@@ -164,6 +171,7 @@ export async function saveDetails(monsterId: string, details: MonsterDetails) {
 
 /** Replaces a creation's stats with ones edited by hand. */
 export async function saveStats(monsterId: string, stats: Stats) {
+  await requireAccess();
   const thisOne = eq(monsters.id, z.uuid().parse(monsterId));
   const [stored] = await db.select({ kind: monsters.kind }).from(monsters).where(thisOne);
   if (!stored) throw new Error("No such creation");
