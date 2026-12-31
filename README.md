@@ -62,7 +62,7 @@ The app runs on [Railway](https://railway.com), which builds the `Dockerfile` an
 
 Railway doesn't read `.railway/railway.ts` when it deploys, so changes to it are applied by hand with the [Railway CLI](https://docs.railway.com/cli):
 
-1. Run `railway login`, then `railway link` and choose the `Patheon` project.
+1. Run `railway login`, then `railway link` and choose the `Pantheon` project.
 2. Preview the changes with `pnpm railway:plan`.
 3. Make them with `pnpm railway:apply`.
 
