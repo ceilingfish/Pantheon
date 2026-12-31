@@ -26,6 +26,12 @@ The home page lists the monsters, weapons, spells and dungeons. `/create`, `/cre
 
 Both models run through [OpenRouter](https://openrouter.ai), so set `OPENROUTER_API_KEY` in `.env.local`. `OPENROUTER_TEXT_MODEL` and `OPENROUTER_IMAGE_MODEL` override the default models.
 
+## Passcode
+
+The site is only open to people who know the passcode, set as `PASSCODE` in `.env.local`. Without it, nobody gets in. `src/proxy.ts` checks every request except `/login` and `/health`: somebody opening a page is sent to `/login` and back again afterwards, and anything else gets a 403. Entering the passcode sets a signed cookie that lasts 30 days, and changing the passcode signs everybody out. Server actions can be called through `/login`, so each one has to call `requireAccess()` itself. The image optimiser fetches pictures without the cookie, so the proxy checks the cookie first and then signs the picture's address.
+
+It can be typed or spoken, so case, spaces and punctuation are ignored. Choose several ordinary words: they are easier to recognise, and nothing limits how often it can be guessed.
+
 ## Database
 
 Postgres runs in Docker, and [Drizzle](https://orm.drizzle.team) manages its schema. For first-time setup, copy `.env.example` to `.env.local`, then start the database with `pnpm db:up`.
@@ -60,4 +66,4 @@ Railway doesn't read `.railway/railway.ts` when it deploys, so changes to it are
 2. Preview the changes with `pnpm railway:plan`.
 3. Make them with `pnpm railway:apply`.
 
-`OPENROUTER_API_KEY` is set in Railway, on the app's Variables tab. Any other variable needs adding to `.railway/railway.ts`, or the next apply removes it.
+`OPENROUTER_API_KEY` and `PASSCODE` are set in Railway, on the app's Variables tab. Any other variable needs adding to `.railway/railway.ts`, or the next apply removes it.

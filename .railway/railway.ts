@@ -23,8 +23,9 @@ export default defineRailway(() => {
     healthcheckTimeout: 120,
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
-      // Set in Railway, so the key stays out of the repository.
+      // Set in Railway, so they stay out of the repository.
       OPENROUTER_API_KEY: preserve(),
+      PASSCODE: preserve(),
     },
   });
 
