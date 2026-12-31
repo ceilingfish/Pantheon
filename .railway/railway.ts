@@ -15,6 +15,10 @@ export default defineRailway(() => {
   // Named after the GitHub repository. Renaming it here would replace the service.
   const app = service("Patheon", {
     source: github("ceilingfish/Patheon", { branch: "main" }),
+    build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
+    // Runs in its own container from the new image. If it fails, the deploy
+    // stops and the previous version stays up.
+    preDeploy: "node scripts/migrate.mts",
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
       // Set in Railway, so the key stays out of the repository.
