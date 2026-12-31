@@ -14,7 +14,7 @@ export default defineRailway(() => {
 
   // Named after the GitHub repository. Renaming it here would replace the service.
   const app = service("Patheon", {
-    source: github("ceilingfish/Patheon", { branch: "feature/railway" }),
+    source: github("ceilingfish/Patheon", { branch: "main" }),
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
     // Runs in its own container from the new image. If it fails, the deploy
     // stops and the previous version stays up.
