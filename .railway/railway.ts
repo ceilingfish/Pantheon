@@ -4,6 +4,7 @@ import {
   postgres,
   preserve,
   project,
+  redis,
   service,
 } from "railway/iac";
 
@@ -11,10 +12,12 @@ import {
 // it on the next `pnpm railway:apply`, including the database and its data.
 export default defineRailway(() => {
   const db = postgres("Postgres");
+  // Counts wrong passcodes.
+  const cache = redis("Redis");
 
   // Named after the GitHub repository. Renaming it here would replace the service.
-  const app = service("Patheon", {
-    source: github("ceilingfish/Patheon", { branch: "main" }),
+  const app = service("Pantheon", {
+    source: github("ceilingfish/Pantheon", { branch: "main" }),
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
     // Runs in its own container from the new image. If it fails, the deploy
     // stops and the previous version stays up.
@@ -23,11 +26,12 @@ export default defineRailway(() => {
     healthcheckTimeout: 120,
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
+      REDIS_URL: cache.env.REDIS_URL,
       // Set in Railway, so they stay out of the repository.
       OPENROUTER_API_KEY: preserve(),
       PASSCODE: preserve(),
     },
   });
 
-  return project("Patheon", { resources: [db, app] });
+  return project("Pantheon", { resources: [db, cache, app] });
 });

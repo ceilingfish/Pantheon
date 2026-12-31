@@ -30,11 +30,13 @@ Both models run through [OpenRouter](https://openrouter.ai), so set `OPENROUTER_
 
 The site is only open to people who know the passcode, set as `PASSCODE` in `.env.local`. Without it, nobody gets in. `src/proxy.ts` checks every request except `/login` and `/health`: somebody opening a page is sent to `/login` and back again afterwards, and anything else gets a 403. Entering the passcode sets a signed cookie that lasts 30 days, and changing the passcode signs everybody out. Server actions can be called through `/login`, so each one has to call `requireAccess()` itself. The image optimiser fetches pictures without the cookie, so the proxy checks the cookie first and then signs the picture's address.
 
-It can be typed or spoken, so case, spaces and punctuation are ignored. Choose several ordinary words: they are easier to recognise, and nothing limits how often it can be guessed.
+It can be typed or spoken, so case, spaces and punctuation are ignored. Choose several ordinary words: they are easier to recognise and harder to guess.
+
+The tenth wrong passcode from one address locks it out for a minute, and each one after that doubles the wait, up to a day. While locked out, even the right passcode is refused, but anybody already logged in stays logged in. Logging in clears the count, as do two days without a wrong passcode. The counts are in Redis, which expires them; deleting the two `login:` keys for an address lets it try again. If Redis is down nobody can log in, but anybody already logged in can carry on.
 
 ## Database
 
-Postgres runs in Docker, and [Drizzle](https://orm.drizzle.team) manages its schema. For first-time setup, copy `.env.example` to `.env.local`, then start the database with `pnpm db:up`.
+Postgres runs in Docker, alongside Redis, and [Drizzle](https://orm.drizzle.team) manages its schema. For first-time setup, copy `.env.example` to `.env.local`, then start both with `pnpm db:up`.
 
 To change the schema:
 
@@ -58,7 +60,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Deploying
 
-The app runs on [Railway](https://railway.com), which builds the `Dockerfile` and deploys each push to `main`. `.railway/railway.ts` defines the project: a Postgres database and the app. Before each deploy, `scripts/migrate.mts` applies any new migrations in a container of its own; if that fails, the previous version stays up. The new version takes over once `/health` responds.
+The app runs on [Railway](https://railway.com), which builds the `Dockerfile` and deploys each push to `main`. `.railway/railway.ts` defines the project: a Postgres database, Redis and the app. Before each deploy, `scripts/migrate.mts` applies any new migrations in a container of its own; if that fails, the previous version stays up. The new version takes over once `/health` responds.
 
 Railway doesn't read `.railway/railway.ts` when it deploys, so changes to it are applied by hand with the [Railway CLI](https://docs.railway.com/cli):
 
