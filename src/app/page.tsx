@@ -1,27 +1,47 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { MonsterList } from "@/lib/components/monster-list";
-import { listMonsters } from "@/lib/monsters/queries";
+import { CreationList } from "@/lib/components/creation-list";
+import { Dungeon } from "@/lib/components/dungeon";
+import { createPath, type Kind, KIND_TEXT, KINDS } from "@/lib/creations/kinds";
+import { listCreations } from "@/lib/monsters/queries";
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-6 py-10 font-sans">
+    <Dungeon className="max-w-6xl gap-10 py-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Monsters</h1>
-        <Link
-          href="/create"
-          className="flex h-12 items-center rounded-full bg-foreground px-6 font-medium text-background transition-opacity hover:opacity-85"
-        >
-          Create new monster
-        </Link>
+        <h1 className="text-4xl font-bold tracking-wide">Pantheon</h1>
+        <nav aria-label="Create" className="flex flex-wrap gap-3">
+          {KINDS.map((kind) => (
+            <Link
+              key={kind}
+              href={createPath(kind)}
+              className="flex h-12 items-center spell rounded-full px-6 font-bold transition hover:brightness-125"
+            >
+              New {kind}
+            </Link>
+          ))}
+        </nav>
       </header>
-      <Suspense fallback={<p className="text-foreground/60">Waking the monsters…</p>}>
-        <Monsters />
-      </Suspense>
-    </main>
+      {KINDS.map((kind) => (
+        <section key={kind} className="flex flex-col gap-6">
+          <h2 className="text-3xl font-bold tracking-wide text-accent">
+            {KIND_TEXT[kind].plural}
+          </h2>
+          <Suspense
+            fallback={
+              <p className="text-foreground/60">
+                Waking the {KIND_TEXT[kind].plural.toLowerCase()}…
+              </p>
+            }
+          >
+            <Creations kind={kind} />
+          </Suspense>
+        </section>
+      ))}
+    </Dungeon>
   );
 }
 
-async function Monsters() {
-  return <MonsterList monsters={await listMonsters()} />;
+async function Creations({ kind }: { kind: Kind }) {
+  return <CreationList kind={kind} creations={await listCreations(kind)} />;
 }

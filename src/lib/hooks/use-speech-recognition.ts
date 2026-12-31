@@ -30,6 +30,9 @@ export type SpeechStatus = "idle" | "starting" | "listening" | "stopping";
 
 const RESTART_DELAY_MS = 250;
 
+/** Stops whichever box on the page last started listening. */
+let stopLatest: (() => void) | undefined;
+
 const ERROR_MESSAGES: Record<string, string> = {
   "not-allowed":
     "Microphone access is blocked. Allow it in the browser's site settings and try again.",
@@ -61,9 +64,30 @@ export function useSpeechRecognition() {
   const interimRef = useRef("");
   const restartTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const stop = useCallback(() => {
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+    keepListeningRef.current = false;
+
+    // Between sessions nothing is running, so stop() would never fire onend.
+    if (restartTimerRef.current !== undefined) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = undefined;
+      recognitionRef.current = null;
+      setStatus("idle");
+      return;
+    }
+
+    setStatus("stopping");
+    recognition.stop();
+  }, []);
+
   const start = useCallback(() => {
     if (recognitionRef.current) return;
     setError(null);
+    // Two boxes would hear the same words, and browsers only allow one session.
+    stopLatest?.();
+    stopLatest = stop;
 
     const Recognition =
       window.SpeechRecognition ?? window.webkitSpeechRecognition;
@@ -101,6 +125,8 @@ export function useSpeechRecognition() {
     recognition.onerror = (event) => {
       // Silence is normal: the session ends and onend starts a new one.
       if (event.error === "no-speech") return;
+      // Starting to speak somewhere else cuts this session short.
+      if (event.error === "aborted" && !keepListeningRef.current) return;
       keepListeningRef.current = false;
       setError(
         ERROR_MESSAGES[event.error] ??
@@ -134,25 +160,7 @@ export function useSpeechRecognition() {
     keepListeningRef.current = true;
     setStatus("starting");
     recognition.start();
-  }, []);
-
-  const stop = useCallback(() => {
-    const recognition = recognitionRef.current;
-    if (!recognition) return;
-    keepListeningRef.current = false;
-
-    // Between sessions nothing is running, so stop() would never fire onend.
-    if (restartTimerRef.current !== undefined) {
-      clearTimeout(restartTimerRef.current);
-      restartTimerRef.current = undefined;
-      recognitionRef.current = null;
-      setStatus("idle");
-      return;
-    }
-
-    setStatus("stopping");
-    recognition.stop();
-  }, []);
+  }, [stop]);
 
   const discardSession = useCallback(() => {
     clearTimeout(restartTimerRef.current);

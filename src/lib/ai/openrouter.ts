@@ -126,14 +126,20 @@ const imageSchema = z.object({
 export async function generateImage(
   prompt: string,
   references: ImageFile[] = [],
+  quality: "medium" | "high" = "high",
 ): Promise<ImageFile> {
+  const model =
+    process.env.OPENROUTER_IMAGE_MODEL || "openai/gpt-image-2.6-flare";
   const result = imageSchema.parse(
     await post(
       "/images",
       {
-        model: process.env.OPENROUTER_IMAGE_MODEL || "google/gemini-nano-banana-3",
+        model,
         prompt,
         aspect_ratio: "1:1",
+        // Left to itself, OpenAI picks a quality with an unpredictable wait and
+        // price. Other providers don't have this setting.
+        ...(model.startsWith("openai/") && { quality }),
         ...(references.length > 0 && {
           input_references: references.map(imagePart),
         }),

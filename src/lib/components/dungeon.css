@@ -1,5 +1,5 @@
 /*
- * The Dungeons & Dragons look of the create page. Change the colours in the
+ * The Dungeons & Dragons look, put on a page by dungeon.tsx. Change the colours in the
  * first two rules to change the mood: everything else is drawn from them.
  *
  * Both rules replace --background and --foreground, so the ordinary
@@ -85,7 +85,7 @@ body:has(.dungeon) {
   animation: torchlight 5s ease-in-out infinite;
 }
 
-/* A sheet with a torn, scorched edge. The page places the #torn-edge filter. */
+/* A sheet with a torn, scorched edge. dungeon.tsx places the #torn-edge filter. */
 .parchment::before {
   content: "";
   position: absolute;
@@ -99,6 +99,36 @@ body:has(.dungeon) {
     inset 0 0 14px color-mix(in srgb, var(--paper-edge) 85%, transparent),
     inset 0 0 60px color-mix(in srgb, var(--paper-edge) 40%, transparent);
   filter: url("#torn-edge") drop-shadow(0 6px 10px rgb(0 0 0 / 0.55));
+}
+
+/* A sheet hung as a scroll, with a roll of parchment at the top and bottom. */
+.scroll {
+  transition: transform 250ms ease-out, filter 250ms ease-out;
+}
+
+.scroll::after {
+  --roll: linear-gradient(
+    color-mix(in srgb, var(--paper-edge) 80%, #000),
+    var(--paper) 35%,
+    var(--background) 50%,
+    var(--paper) 65%,
+    color-mix(in srgb, var(--paper-edge) 60%, #000)
+  );
+
+  content: "";
+  position: absolute;
+  inset: -8px -12px;
+  pointer-events: none;
+  background:
+    var(--roll) top / 100% 26px no-repeat,
+    var(--roll) bottom / 100% 26px no-repeat;
+  border-radius: 9px;
+  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.5));
+}
+
+.scroll:is(:hover, :focus-visible) {
+  transform: translateY(-6px);
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--torch) 70%, transparent));
 }
 
 /* The picture hangs in a gilded frame. */
@@ -259,5 +289,9 @@ body:has(.dungeon) {
   .dungeon *,
   .dungeon::after {
     animation: none !important;
+  }
+
+  .scroll {
+    transition: none;
   }
 }

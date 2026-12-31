@@ -16,6 +16,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
+    "icons:generate": "tsx --conditions=react-server scripts/generate-icons.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
@@ -44,6 +45,7 @@
     "jsdom": "^31.3.0",
     "pg": "^8.23.1",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.18",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

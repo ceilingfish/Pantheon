@@ -1,0 +1,2 @@
+ALTER TABLE "monsters" ADD COLUMN "default_image_id" uuid;--> statement-breakpoint
+ALTER TABLE "monsters" ADD CONSTRAINT "monsters_default_image_id_monster_images_id_fk" FOREIGN KEY ("default_image_id") REFERENCES "public"."monster_images"("id") ON DELETE set null ON UPDATE no action;

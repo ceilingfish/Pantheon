@@ -4,18 +4,21 @@ import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { Slideshow } from "@/lib/components/slideshow";
 import type { MonsterImage } from "@/lib/monsters/queries";
-import { deletePicture, repaint } from "./actions";
+import { deletePicture, repaint, setDefaultPicture } from "./actions";
 
 const POLL_MS = 3000;
 
-export function MonsterSlideshow({
-  monsterId,
+export function CreationSlideshow({
+  creationId,
   name,
   images,
+  defaultImageId,
 }: {
-  monsterId: string;
+  creationId: string;
   name: string;
   images: MonsterImage[];
+  /** The picture chosen as the default, if one has been. */
+  defaultImageId: string | null;
 }) {
   const router = useRouter();
   const [repainting, startRepaint] = useTransition();
@@ -32,14 +35,16 @@ export function MonsterSlideshow({
     <Slideshow
       name={name}
       images={images}
+      defaultImageId={defaultImageId}
       retrying={repainting}
       onRetry={() =>
         startRepaint(async () => {
-          await repaint(monsterId);
+          await repaint(creationId);
           router.refresh();
         })
       }
-      onDelete={(imageId) => deletePicture(monsterId, imageId)}
+      onChooseDefault={(imageId) => setDefaultPicture(creationId, imageId)}
+      onDelete={(imageId) => deletePicture(creationId, imageId)}
     />
   );
 }

@@ -12,15 +12,20 @@ const ARROW =
 export function Slideshow({
   name,
   images,
+  defaultImageId,
   retrying,
   onRetry,
+  onChooseDefault,
   onDelete,
 }: {
   name: string;
   /** Oldest first. */
   images: MonsterImage[];
+  /** The picture chosen as the default. Without one, the newest is used. */
+  defaultImageId: string | null;
   retrying: boolean;
   onRetry: () => void;
+  onChooseDefault: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }) {
   const newest = images.at(-1);
@@ -42,6 +47,22 @@ export function Slideshow({
     index = chosen === -1 ? Math.min(choice.index, index) : chosen;
   }
   const slide = slides.at(index);
+
+  const ready = images.filter(({ status }) => status === "ready");
+  const defaultId = (ready.find(({ id }) => id === defaultImageId) ?? ready.at(-1))?.id;
+  const [choosing, startChoosing] = useTransition();
+  const [failedDefaultId, setFailedDefaultId] = useState<string>();
+
+  function chooseDefault(id: string) {
+    setFailedDefaultId(undefined);
+    startChoosing(async () => {
+      try {
+        await onChooseDefault(id);
+      } catch {
+        setFailedDefaultId(id);
+      }
+    });
+  }
 
   // Tied to one picture, so moving to another or deleting it closes the question.
   const [confirmingId, setConfirmingId] = useState<string>();
@@ -87,7 +108,7 @@ export function Slideshow({
             role="status"
             className="flex h-full flex-col items-center justify-center gap-3 p-16 text-center text-foreground/70"
           >
-            {!slide && "Pictures of your monster will appear here."}
+            {!slide && "Pictures will appear here."}
             {slide?.status === "pending" && (
               <>
                 <SummoningCircle className="size-40" />
@@ -178,6 +199,26 @@ export function Slideshow({
       {slides.length > 1 && (
         <p className="text-center text-sm text-foreground/60">
           Picture {index + 1} of {slides.length}
+        </p>
+      )}
+      {slide?.status === "ready" &&
+        (slide.id === defaultId ? (
+          <p className="flex h-10 items-center justify-center text-sm font-medium text-accent">
+            ★ Default picture
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={() => chooseDefault(slide.id)}
+            disabled={choosing}
+            className="h-10 self-center rounded-full border border-foreground/20 px-4 font-medium hover:bg-foreground/5 disabled:opacity-40"
+          >
+            {choosing ? "Saving…" : "Use as default picture"}
+          </button>
+        ))}
+      {slide && slide.id === failedDefaultId && (
+        <p role="alert" className="text-center text-sm text-danger">
+          That couldn&apos;t be saved. Please try again.
         </p>
       )}
     </section>

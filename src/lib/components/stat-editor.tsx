@@ -1,6 +1,13 @@
 "use client";
 
-import { type ComponentProps, type FormEvent, type ReactNode, useId, useState } from "react";
+import {
+  EditorForm,
+  FeatureFields,
+  NumberField,
+  readFeatures,
+  SelectField,
+  TextField,
+} from "@/lib/components/form-fields";
 import {
   ABILITIES,
   ABILITY_NAMES,
@@ -31,22 +38,11 @@ const ADVANCED_FEATURES = [
 
 type FeatureKind = "actions" | (typeof ADVANCED_FEATURES)[number][0];
 
-const INPUT =
-  "w-full rounded-xl border border-foreground/20 bg-background px-3 py-2 outline-none focus:border-foreground/60";
-const BUTTON =
-  "h-10 rounded-full border border-foreground/20 px-4 font-medium transition-colors hover:bg-foreground/5 disabled:opacity-40";
-
 function readStats(form: HTMLFormElement): MonsterStats {
   const data = new FormData(form);
   const text = (name: string) => String(data.get(name)).trim();
   const number = (name: string) => Number(data.get(name));
-  const features = (kind: FeatureKind) => {
-    const descriptions = data.getAll(`${kind}.description`);
-    return data.getAll(`${kind}.name`).map((name, index) => ({
-      name: String(name).trim(),
-      description: String(descriptions[index]).trim(),
-    }));
-  };
+  const features = (kind: FeatureKind) => readFeatures(data, kind);
   return {
     size: text("size") as MonsterStats["size"],
     type: text("type"),
@@ -91,24 +87,12 @@ export function StatEditor({
   onSave: (stats: MonsterStats) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const edited = readStats(event.currentTarget);
-    setSaving(true);
-    setFailed(false);
-    try {
-      await onSave(edited);
-    } catch {
-      setFailed(true);
-    }
-    setSaving(false);
-  }
-
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <EditorForm
+      noun="stats"
+      onSubmit={(form) => onSave(readStats(form))}
+      onCancel={onCancel}
+    >
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <NumberField label="Hit points" name="hitPoints" defaultValue={stats.hitPoints} />
         <NumberField label="Armor class" name="armorClass" defaultValue={stats.armorClass} />
@@ -150,132 +134,6 @@ export function StatEditor({
           ))}
         </div>
       </details>
-
-      {failed && (
-        <p role="alert" className="text-danger">
-          Couldn&apos;t save the stats. Check them and try again.
-        </p>
-      )}
-      <div className="sticky -bottom-3 -mx-3 flex justify-end gap-3 rounded-xl bg-background p-3">
-        <button type="button" onClick={onCancel} disabled={saving} className={BUTTON}>
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="h-10 rounded-full bg-foreground px-5 font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-40"
-        >
-          {saving ? "Saving…" : "Save stats"}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: (id: string) => ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <label htmlFor={id} className="text-sm text-foreground/70">
-        {label}
-      </label>
-      {children(id)}
-    </div>
-  );
-}
-
-type FieldProps = { label: string } & ComponentProps<"input">;
-
-function TextField({ label, ...props }: FieldProps) {
-  return <Field label={label}>{(id) => <input id={id} className={INPUT} {...props} />}</Field>;
-}
-
-function NumberField(props: FieldProps) {
-  return <TextField type="number" min={1} step={1} required {...props} />;
-}
-
-function SelectField({
-  label,
-  options,
-  ...props
-}: { label: string; options: readonly string[] } & ComponentProps<"select">) {
-  return (
-    <Field label={label}>
-      {(id) => (
-        <select id={id} className={INPUT} {...props}>
-          {options.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </select>
-      )}
-    </Field>
-  );
-}
-
-function FeatureFields({
-  title,
-  kind,
-  items,
-}: {
-  title: string;
-  kind: FeatureKind;
-  items: MonsterStats["actions"];
-}) {
-  const [rows, setRows] = useState(() =>
-    items.map((item, key) => ({ ...item, key })),
-  );
-
-  return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="mb-2 font-semibold">{title}</legend>
-      {rows.map(({ key, name, description }) => (
-        <div key={key} className="flex flex-col gap-2 rounded-2xl bg-foreground/5 p-3">
-          <div className="flex gap-2">
-            <input
-              name={`${kind}.name`}
-              aria-label="Name"
-              placeholder="Name"
-              defaultValue={name}
-              required
-              className={INPUT}
-            />
-            <button
-              type="button"
-              onClick={() => setRows(rows.filter((row) => row.key !== key))}
-              className={BUTTON}
-            >
-              Remove
-            </button>
-          </div>
-          <textarea
-            name={`${kind}.description`}
-            aria-label="What it does"
-            placeholder="What it does"
-            defaultValue={description}
-            rows={2}
-            required
-            className={`field-sizing-content ${INPUT}`}
-          />
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={() =>
-          setRows([
-            ...rows,
-            { key: (rows.at(-1)?.key ?? -1) + 1, name: "", description: "" },
-          ])
-        }
-        className={`self-start ${BUTTON}`}
-      >
-        Add to {title.toLowerCase()}
-      </button>
-    </fieldset>
+    </EditorForm>
   );
 }

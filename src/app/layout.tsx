@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: { default: "Pantheon", template: "%s · Pantheon" },
-  description: "A home for the monsters you think up.",
+  description: "A home for the monsters, weapons, spells and dungeons you think up.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -13,19 +13,31 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { MonsterStats } from "../monsters/stats";
+import { KINDS, type Stats } from "../creations/kinds";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 const createdAt = () =>
   timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
+export const creationKind = pgEnum("creation_kind", KINDS);
+
+/**
+ * Everything that has been created. Monsters came first, so the tables are named
+ * after them, but weapons, spells and dungeons are stored here too.
+ */
 export const monsters = pgTable("monsters", {
   id: uuid().primaryKey(),
+  kind: creationKind().notNull().default("monster"),
   // These stay null until the AI has answered the first message.
   name: text(),
   biography: text(),
-  stats: jsonb().$type<MonsterStats>(),
+  stats: jsonb().$type<Stats>(),
+  /** The picture that stands for it. If none was chosen, it's the newest. */
+  defaultImageId: uuid("default_image_id").references(
+    (): AnyPgColumn => monsterImages.id,
+    { onDelete: "set null" },
+  ),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -90,6 +102,11 @@ export const monsterImages = pgTable(
     }),
     mediaType: text("media_type"),
     data: bytea(),
+    /** A small version for dungeon maps, drawn from this picture. */
+    iconMediaType: text("icon_media_type"),
+    iconData: bytea("icon_data"),
+    /** Set while the icon is being drawn, and kept once it has been. */
+    iconStartedAt: timestamp("icon_started_at", { withTimezone: true }),
     /** When painting last began, to spot paintings a server restart cut off. */
     startedAt: timestamp("started_at", { withTimezone: true })
       .notNull()

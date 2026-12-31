@@ -15,8 +15,6 @@ import { Sparks, SummoningCircle } from "@/lib/components/magic";
 import { type SpeechStatus, useSpeechRecognition } from "@/lib/hooks/use-speech-recognition";
 import { MAX_PICTURES, shrinkPicture } from "@/lib/pictures";
 
-const PICTURE_ONLY_TEXT = "Make my monster look like this!";
-
 const STATUS_TEXT: Record<SpeechStatus, string> = {
   idle: "",
   starting: "Waiting for the microphone…",
@@ -51,6 +49,7 @@ export function Chat({
   sendMessageAction,
   initialMessages = [],
   placeholder = "Type or speak a message to get started.",
+  pictureOnlyText = "Make it look like this!",
 }: {
   sendMessageAction: (
     text: string,
@@ -60,6 +59,8 @@ export function Chat({
   /** Only read on the first render; later messages are added by sending. */
   initialMessages?: Message[];
   placeholder?: string;
+  /** Sent with pictures that have no message of their own. */
+  pictureOnlyText?: string;
 }) {
   const [messages, setMessages] = useState(initialMessages);
   const { status, text, error, start, stop, setText, reset } =
@@ -198,7 +199,7 @@ export function Chat({
     const message: Message = {
       id: `new-${nextIdRef.current++}`,
       role: "user",
-      text: text.trim() || PICTURE_ONLY_TEXT,
+      text: text.trim() || pictureOnlyText,
       pictures,
       status: "sending",
       isNew: true,

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chat, type SendResult } from "./chat";
-import type { SpeechRecognitionLike } from "@/lib/hooks/use-speech-recognition";
+import { FakeRecognition, recognition } from "@/lib/hooks/fake-recognition";
 
 // jsdom can't decode or draw pictures.
 vi.mock("@/lib/pictures", () => ({
@@ -11,45 +11,6 @@ vi.mock("@/lib/pictures", () => ({
     return file;
   },
 }));
-
-let recognition: FakeRecognition;
-
-class FakeRecognition implements SpeechRecognitionLike {
-  continuous = false;
-  interimResults = false;
-  lang = "";
-  onstart: SpeechRecognitionLike["onstart"] = null;
-  onresult: SpeechRecognitionLike["onresult"] = null;
-  onerror: SpeechRecognitionLike["onerror"] = null;
-  onend: SpeechRecognitionLike["onend"] = null;
-  start = vi.fn(() => this.onstart?.());
-  stop = vi.fn();
-  abort = vi.fn();
-
-  constructor() {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    recognition = this;
-  }
-
-  say(...results: { text: string; final: boolean }[]) {
-    act(() =>
-      this.onresult?.({
-        resultIndex: 0,
-        results: results.map(({ text, final }) =>
-          Object.assign([{ transcript: text, confidence: 1 }], {
-            isFinal: final,
-          }),
-        ) as unknown as SpeechRecognitionResultList,
-      }),
-    );
-  }
-  fail(error: string) {
-    act(() => this.onerror?.({ error }));
-  }
-  end() {
-    act(() => this.onend?.());
-  }
-}
 
 const click = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
@@ -252,7 +213,7 @@ describe("Chat", () => {
     click("Send");
     await settle();
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
-      "Make my monster look like this!",
+      "Make it look like this!",
       undefined,
       [second],
     );

@@ -10,10 +10,14 @@ const image = (
 
 const onRetry = vi.fn();
 const onDelete = vi.fn<(id: string) => Promise<void>>();
+const onChooseDefault = vi.fn<(id: string) => Promise<void>>();
+let defaultImageId: string | null = null;
 const slideshow = (...images: MonsterImage[]) => (
   <Slideshow
     name="Gloop"
     images={images}
+    defaultImageId={defaultImageId}
+    onChooseDefault={onChooseDefault}
     retrying={false}
     onRetry={onRetry}
     onDelete={onDelete}
@@ -25,6 +29,8 @@ const click = (name: string) =>
 describe("Slideshow", () => {
   beforeEach(() => {
     onDelete.mockReset().mockResolvedValue();
+    onChooseDefault.mockReset().mockResolvedValue();
+    defaultImageId = null;
   });
 
   it("starts on the newest picture and steps back and forth", () => {
@@ -44,6 +50,19 @@ describe("Slideshow", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Painting");
     rerender(slideshow(image("a"), image("b"), image("c")));
     expect(screen.getByAltText("picture c")).toBeInTheDocument();
+  });
+
+  it("makes a picture the default, which is the newest until one is chosen", async () => {
+    const { rerender } = render(slideshow(image("a"), image("b")));
+    expect(screen.getByText("★ Default picture")).toBeInTheDocument();
+    click("Previous picture");
+    await act(async () => click("Use as default picture"));
+    expect(onChooseDefault).toHaveBeenCalledExactlyOnceWith("a");
+    defaultImageId = "a";
+    rerender(slideshow(image("a"), image("b")));
+    expect(screen.getByText("★ Default picture")).toBeInTheDocument();
+    click("Next picture");
+    expect(screen.getByRole("button", { name: "Use as default picture" })).toBeEnabled();
   });
 
   it("offers a retry for the newest failure and hides older ones", () => {
