@@ -27,7 +27,7 @@ const withCurrentNames = (plan: DungeonPlan, pantheon: Pantheon): DungeonPlan =>
 });
 
 function FeatureNote({ feature, pantheon }: { feature: Feature; pantheon: Pantheon }) {
-  const { type, creationId } = feature;
+  const { type, look, creationId } = feature;
   const { title, detail } = describeFeature(feature);
   const kind = FEATURE_CREATIONS[type];
   const heading = title || FEATURE_LABELS[type];
@@ -35,6 +35,7 @@ function FeatureNote({ feature, pantheon }: { feature: Feature; pantheon: Panthe
     <li className="flex gap-2">
       <FeatureIcon
         feature={type}
+        look={look}
         picture={findCreation(feature, pantheon)?.icon}
         className="size-7 shrink-0"
       />

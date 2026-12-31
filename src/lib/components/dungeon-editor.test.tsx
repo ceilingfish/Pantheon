@@ -112,6 +112,26 @@ describe("DungeonEditor", () => {
     });
   });
 
+  it("adds rubble, and turns it into tougher vines", async () => {
+    click("Add obstacle");
+    const onMap = (name: RegExp) => screen.getByRole("button", { name });
+    // It covers exactly one square, however much room there is.
+    const icon = onMap(/^Obstacle: Rubble \(20 hit points\), in room 1/).querySelector("svg");
+    expect(icon).toHaveAttribute("width", "1");
+    fireEvent.change(screen.getByLabelText("Icon"), { target: { value: "vines" } });
+    const hitPoints = screen.getByLabelText("Hit points");
+    fireEvent.change(hitPoints, { target: { value: "" } });
+    expect(hitPoints).toHaveValue(null);
+    fireEvent.change(hitPoints, { target: { value: "35" } });
+    expect(onMap(/^Obstacle: Vines \(35 hit points\), in room 1/)).toBeInTheDocument();
+    await save();
+    expect(onSave.mock.calls[0][0].rooms[0].features[1]).toMatchObject({
+      type: "obstacle",
+      look: "vines",
+      hitPoints: 35,
+    });
+  });
+
   it("moves things with the arrow keys, but not through walls", async () => {
     const trap = () => screen.getByRole("button", { name: /^Trap: Darts, in room 1/ });
     fireEvent.keyDown(trap(), { key: "ArrowRight" });

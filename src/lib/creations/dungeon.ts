@@ -13,7 +13,19 @@ export const ROOM_FEATURES = [
   "water",
   "fire",
   "puzzle",
+  "obstacle",
 ] as const;
+/** What an obstacle can be made of, which decides its icon. */
+export const OBSTACLE_LOOKS = [
+  "rubble",
+  "boulder",
+  "vines",
+  "ice",
+  "web",
+  "logs",
+  "crates",
+] as const;
+export const DEFAULT_HIT_POINTS = 20;
 
 export const MIN_ROOM_SIDE = 3;
 export const MAX_ROOM_SIDE = 12;
@@ -33,12 +45,12 @@ const featureSchema = z.object({
   name: z
     .string()
     .describe(
-      "monster: which creature. treasure: the magic item in it, or empty if there is none. trap: what kind of trap. Otherwise empty",
+      "monster: which creature. treasure: the magic item in it, or empty if there is none. trap: what kind of trap. obstacle: what it is, if its look doesn't say enough. Otherwise empty",
     ),
   description: z
     .string()
     .describe(
-      "monster: what it is doing. trap: what sets it off, how it is noticed and what it does, with DCs. stairs or portal: where it leads. Otherwise anything a Dungeon Master needs to know, or empty",
+      "monster: what it is doing. trap: what sets it off, how it is noticed and what it does, with DCs. stairs or portal: where it leads. obstacle: what is behind it, and anything that destroys it faster or can't harm it. Otherwise anything a Dungeon Master needs to know, or empty",
     ),
   damage: z
     .string()
@@ -48,6 +60,13 @@ const featureSchema = z.object({
     .min(1)
     .describe("monster: how many of them there are, e.g. 10 for a horde of ten. 1 for anything else"),
   gold: z.int().min(0).describe("treasure: how many gold pieces. 0 for anything else"),
+  hitPoints: z
+    .int()
+    .min(0)
+    .describe("obstacle: how much damage destroys it, at least 1. 0 for anything else"),
+  look: z
+    .enum(OBSTACLE_LOOKS)
+    .describe("obstacle: which icon it has on the map. rubble for anything else"),
   x: z.int().describe("Squares from the room's west wall, from 0 to width - 1"),
   y: z.int().describe("Squares from the room's north wall, from 0 to height - 1"),
 });
@@ -118,6 +137,7 @@ export type DungeonPlan = z.infer<typeof storedPlanSchema>;
 export type Room = DungeonPlan["rooms"][number];
 export type Feature = Room["features"][number];
 export type FeatureType = Feature["type"];
+export type ObstacleLook = Feature["look"];
 export type Connection = DungeonPlan["connections"][number];
 export type Door = z.infer<typeof doorSchema>;
 
@@ -177,8 +197,26 @@ export function findFreeSquare({ width, height }: Size, taken: Square[], near?: 
   return free(3) ?? free(2) ?? free(1) ?? squares[0];
 }
 
+export const LOOK_LABELS: Record<ObstacleLook, string> = {
+  rubble: "Rubble",
+  boulder: "Boulder",
+  vines: "Vines",
+  ice: "Ice",
+  web: "Web",
+  logs: "Logs",
+  crates: "Crates",
+};
+
 /** What a feature is and what to know about it, in a few words. */
-export function describeFeature({ type, name, description, damage, count, gold }: Feature) {
+export function describeFeature(feature: Feature) {
+  const { type, name, description, damage, count, gold, hitPoints, look } = feature;
+  if (type === "obstacle") {
+    const points = `${hitPoints.toLocaleString("en")} hit ${hitPoints === 1 ? "point" : "points"}`;
+    return {
+      title: `${name.trim() || LOOK_LABELS[look]} (${points})`,
+      detail: description.trim(),
+    };
+  }
   const group = type === "monster" && count > 1 ? `${count} × ` : "";
   const coins = type === "treasure" && gold > 0 && `${gold.toLocaleString("en")} gold pieces`;
   return {
@@ -197,6 +235,8 @@ export const newFeature = (type: FeatureType, square: Square): Feature => ({
   damage: "",
   count: 1,
   gold: 0,
+  hitPoints: type === "obstacle" ? DEFAULT_HIT_POINTS : 0,
+  look: "rubble",
   ...square,
 });
 
@@ -216,7 +256,17 @@ function placeFeatures(size: Size, features: (Feature | FeatureType)[]): Feature
     const clear = placed.every((other) => distance(wanted, other) > 0);
     // Dungeons stored before monsters could be counted don't have a count.
     const count = Math.max(1, feature.count || 1);
-    placed.push({ ...feature, count, ...(clear ? wanted : findFreeSquare(size, placed, wanted)) });
+    // Nor do those stored before there were obstacles have these.
+    const hitPoints =
+      feature.type === "obstacle" ? Math.max(1, feature.hitPoints || DEFAULT_HIT_POINTS) : 0;
+    const look = feature.look ?? "rubble";
+    placed.push({
+      ...feature,
+      count,
+      hitPoints,
+      look,
+      ...(clear ? wanted : findFreeSquare(size, placed, wanted)),
+    });
   }
   return placed;
 }

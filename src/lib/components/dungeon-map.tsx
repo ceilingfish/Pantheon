@@ -10,6 +10,7 @@ import {
   EMPTY_PANTHEON,
   type Feature,
   findCreation,
+  LOOK_LABELS,
   MAX_ROOM_FEATURES,
   type Pantheon,
 } from "@/lib/creations/dungeon";
@@ -33,11 +34,16 @@ export const DOOR_LABELS: Record<Connection["kind"], string> = {
 const MIN_ICON_SIZE = 1.2;
 const MAX_ICON_SIZE = 2.6;
 
-/** As big as a room's icons can be without covering each other. */
+/** Obstacles fill the square that they block, and no more. */
+const OBSTACLE_SIZE = 1;
+
+/** As big as a room's other icons can be without covering anything. */
 function iconSize(features: Feature[]) {
   const gaps = features.flatMap((a, index) =>
     features
       .slice(index + 1)
+      // Obstacles are often side by side, and never bigger than their squares.
+      .filter((b) => a.type !== "obstacle" || b.type !== "obstacle")
       .map((b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))),
   );
   return Math.max(MIN_ICON_SIZE, Math.min(MAX_ICON_SIZE, ...gaps));
@@ -115,6 +121,16 @@ export function DungeonMap({
     passages,
   ].join("");
   const doors = new Set(corridors.map(({ kind }) => kind).filter((kind) => kind !== "open"));
+
+  /** One of everything on the map, by what to call it. */
+  const key = new Map(
+    plan.rooms.flatMap(({ features }) =>
+      features.map((feature) => [
+        feature.type === "obstacle" ? LOOK_LABELS[feature.look] : FEATURE_LABELS[feature.type],
+        feature,
+      ]),
+    ),
+  );
 
   const svg = useRef<SVGSVGElement>(null);
   const [dragging, setDragging] = useState<Dragging>();
@@ -276,10 +292,11 @@ export function DungeonMap({
         )}
         {rooms.map((room, roomIndex) => {
           const { features } = plan.rooms[roomIndex];
-          const size = iconSize(features);
+          const roomSize = iconSize(features);
           return (
             <g key={roomIndex}>
               {features.map((feature, index) => {
+                const size = feature.type === "obstacle" ? OBSTACLE_SIZE : roomSize;
                 const place = placeIcon(room, feature, size);
                 const from = { room: roomIndex + 1, index };
                 const title = describeFeature(feature).title;
@@ -304,6 +321,7 @@ export function DungeonMap({
                     {editing && <rect {...place} rx={0.3} className="halo fill-accent" />}
                     <FeatureIcon
                       feature={feature.type}
+                      look={feature.look}
                       picture={findCreation(feature, pantheon)?.icon}
                       {...place}
                     />
@@ -350,10 +368,10 @@ export function DungeonMap({
             {DOOR_LABELS[kind]}
           </span>
         ))}
-        {[...new Set(plan.rooms.flatMap(({ features }) => features.map(({ type }) => type)))].map((feature) => (
-          <span key={feature} className="flex items-center gap-1">
-            <FeatureIcon feature={feature} className="size-5" />
-            {FEATURE_LABELS[feature]}
+        {[...key].map(([label, { type, look }]) => (
+          <span key={label} className="flex items-center gap-1">
+            <FeatureIcon feature={type} look={look} className="size-5" />
+            {label}
           </span>
         ))}
       </figcaption>

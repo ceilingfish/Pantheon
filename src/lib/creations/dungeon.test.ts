@@ -76,6 +76,18 @@ describe("tidyDungeon", () => {
     }
   });
 
+  it("makes sure obstacles can be destroyed, and fills in features stored before them", () => {
+    const { hitPoints, look, ...older } = newFeature("trap", { x: 1, y: 1 });
+    const weak = { ...newFeature("obstacle", { x: 2, y: 2 }), hitPoints: -3 };
+    const { rooms } = tidyDungeon({
+      minLevel: 1, maxLevel: 4,
+      rooms: [{ ...room(), features: [older as typeof weak, weak] }],
+      connections: [],
+    });
+    expect(rooms[0].features[0]).toEqual({ ...older, hitPoints, look });
+    expect(rooms[0].features[1].hitPoints).toBe(1);
+  });
+
   it("allows a secret tunnel beside an ordinary door", () => {
     const connections = [link(1, 2), { ...link(2, 1), kind: "secret" as const }];
     const plan = { minLevel: 1, maxLevel: 4, rooms: [room(), room()], connections };

@@ -19,11 +19,13 @@ import {
   FEATURE_CREATIONS,
   type FeatureType,
   findFreeSquare,
+  LOOK_LABELS,
   MAX_ROOM_FEATURES,
   MAX_ROOM_SIDE,
   MAX_ROOMS,
   MIN_ROOM_SIDE,
   newFeature,
+  OBSTACLE_LOOKS,
   type Pantheon,
   type Room,
   ROOM_FEATURES,
@@ -44,6 +46,7 @@ const DESCRIPTION_LABELS: Record<FeatureType, string> = {
   water: "What's special about it",
   fire: "What's special about it",
   puzzle: "How it works",
+  obstacle: "Anything else about it",
 };
 
 const opposite = (direction: Connection["direction"]) =>
@@ -254,8 +257,12 @@ export function DungeonEditor({
         {features.map((feature, index) => (
           <FeatureCard
             key={index}
-            // As typed: tidying would put a 1 in the box as soon as it was cleared.
-            feature={{ ...feature, count: room.features[index].count }}
+            // As typed: tidying would fill a box in again as soon as it was cleared.
+            feature={{
+              ...feature,
+              count: room.features[index].count,
+              hitPoints: room.features[index].hitPoints,
+            }}
             pantheon={pantheon}
             onChange={(changes) => {
               setFeature(index, changes);
@@ -407,7 +414,7 @@ export function DungeonEditor({
 }
 
 function FeatureCard({
-  feature: { type, name, description, damage, count, gold, creationId },
+  feature: { type, name, description, damage, count, gold, hitPoints, look, creationId },
   pantheon,
   onChange,
   onRemove,
@@ -429,7 +436,7 @@ function FeatureCard({
       className="flex flex-col gap-3 rounded-2xl bg-foreground/5 p-3"
     >
       <div className="flex items-center gap-2">
-        <FeatureIcon feature={type} picture={chosen?.icon} className="size-8" />
+        <FeatureIcon feature={type} look={look} picture={chosen?.icon} className="size-8" />
         <strong className="flex-1">{label}</strong>
         {chosen?.drawingIcon && (
           <span role="status" className="text-sm text-foreground/75">
@@ -465,6 +472,29 @@ function FeatureCard({
           value={name}
           onChange={(event) => onChange({ name: event.target.value })}
         />
+      )}
+      {type === "obstacle" && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Icon"
+              options={OBSTACLE_LOOKS.map((value) => ({ value, label: LOOK_LABELS[value] }))}
+              value={look}
+              onChange={(event) => onChange({ look: event.target.value as Feature["look"] })}
+            />
+            <NumberField
+              label="Hit points"
+              value={hitPoints || ""}
+              onChange={(event) => onChange({ hitPoints: Number(event.target.value) })}
+            />
+          </div>
+          <TextField
+            label="Its name"
+            placeholder={LOOK_LABELS[look]}
+            value={name}
+            onChange={(event) => onChange({ name: event.target.value })}
+          />
+        </>
       )}
       {type === "monster" && (
         <NumberField

@@ -1,6 +1,6 @@
 import { getImageProps } from "next/image";
 import type { ComponentProps, ReactNode } from "react";
-import type { FeatureType } from "@/lib/creations/dungeon";
+import type { FeatureType, ObstacleLook } from "@/lib/creations/dungeon";
 
 export const FEATURE_LABELS: Record<FeatureType, string> = {
   treasure: "Treasure",
@@ -13,10 +13,11 @@ export const FEATURE_LABELS: Record<FeatureType, string> = {
   water: "Water",
   fire: "Fire",
   puzzle: "Puzzle",
+  obstacle: "Obstacle",
 };
 
 /** An emoji, or a drawing in a 24 by 24 box where no emoji looks the part. */
-const ICONS: Record<FeatureType, ReactNode> = {
+const ICONS: Record<Exclude<FeatureType, "obstacle">, ReactNode> = {
   treasure: <TreasureChest />,
   monster: <HornedMonster />,
   trap: "⚠️",
@@ -29,17 +30,31 @@ const ICONS: Record<FeatureType, ReactNode> = {
   puzzle: "🧩",
 };
 
+const LOOK_ICONS: Record<ObstacleLook, ReactNode> = {
+  rubble: <Rubble />,
+  boulder: "🪨",
+  vines: "🌿",
+  ice: "🧊",
+  web: "🕸️",
+  logs: "🪵",
+  crates: "📦",
+};
+
 /** Works in a page or, given x and y, as part of another drawing. */
 export function FeatureIcon({
   feature,
+  look = "rubble",
   picture,
   ...props
 }: {
   feature: FeatureType;
+  /** What it's made of, if it's an obstacle. */
+  look?: ObstacleLook;
   /** The picture whose icon to show instead of the usual one. */
   picture?: string;
 } & Omit<ComponentProps<"svg">, "viewBox" | "children">) {
-  const icon = picture ? <Token picture={picture} /> : ICONS[feature];
+  const usual = feature === "obstacle" ? LOOK_ICONS[look] : ICONS[feature];
+  const icon = picture ? <Token picture={picture} /> : usual;
   return (
     <svg aria-hidden viewBox="0 0 24 24" {...props}>
       {typeof icon === "string" ? (
@@ -95,6 +110,18 @@ function HornedMonster() {
         fill="#fff8e6"
         stroke="none"
       />
+    </g>
+  );
+}
+
+function Rubble() {
+  return (
+    <g stroke="#2b2622" strokeWidth={1} strokeLinejoin="round">
+      <path d="M7 11l3-6.5 5.5-1L18 9l-3 5H8.5z" fill="#a39a8e" />
+      <path d="M1.5 20.5L3 13.5 7.5 10l4 3.5.5 7.5-6 1.5z" fill="#8a8177" />
+      <path d="M12.5 21.5L12 14.5l4.5-5 5 3 1.5 7-3.5 2.5z" fill="#746b62" />
+      <path d="M8 22.5l1-4.5 4-1.5 3.5 2.5.5 3.5z" fill="#b8afa2" />
+      <path d="M10.5 6l1.5 3.5M5 14l2 2.5M17.5 13l.5 3" fill="none" strokeWidth={0.7} />
     </g>
   );
 }
